@@ -13,7 +13,7 @@
    *(Optional OTA index)*:
    ```yaml
    ota:
-     zigbee_ota_override_index_location: https://github.com/<your-user>/213stellar-src/releases/latest/download/ota_index.json
+     zigbee_ota_override_index_location: https://github.com/steanlab/ZBee213/releases/latest/download/ota_index.json
    ```
 3. Restart Zigbee2MQTT, pair the tag (or wake with NFC tap and click **Reconfigure**).
 
@@ -29,7 +29,7 @@ Sensor hero:
 {"layout": "sensor", "icon": "thermometer", "line1": "23.4°C", "line2": "Bedroom", "line3": "[humidity] 48%", "line4": "14:20"}
 ```
 
-Custom 250x122 image (generated with `tools/img_to_zbee213.py` or `tools/make_cover_213.py`):
+Custom 250x122 image (generated with `tools/img_to_zbee213.py`):
 ```json
 {"custom_image": {"data": "<base64>", "compressed": true, "format": 2}}
 ```
