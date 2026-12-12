@@ -287,16 +287,16 @@ def detect_tag_variant(before):
         notes.append("Found UC 250x122 raw resolution signature in 0x00000..0x3FFFF")
         return dict(variant="uc", confidence="high", source="raw_signature", notes=notes, already_zbee=False)
 
-    for base in range(0, len(app) - 0x200, 0x80):
-        win = app[base : base + 0x280]
+    for base in range(0, len(app) - 0x160, 0x40):
+        win = app[base : base + 0x160]
         imms = _tmovs_r0_set(win)
         if len(imms & {0x4D, 0xF3, 0xAA, 0xA8, 0xB3, 0xB4}) >= 4:
             notes.append(f"Found JD79656 opcode window at 0x{base:05x}")
             return dict(variant="jd79656", confidence="medium", source="opcode_window", notes=notes, already_zbee=False)
-        if len(imms & {0x44, 0x45, 0x4E, 0x4F, 0x24, 0x26, 0x22, 0xF9}) >= 5:
+        if len(imms & {0x44, 0x45, 0x4E, 0x4F, 0x24, 0x26, 0x22, 0xF9}) >= 6 and (imms & {0x24, 0x26}) and (imms & {0x44, 0x45}):
             notes.append(f"Found SSD1680 opcode window at 0x{base:05x}")
             return dict(variant="ssd1680", confidence="medium", source="opcode_window", notes=notes, already_zbee=False)
-        if len(imms & {0x61, 0x80, 0xFA, 0x50, 0x10, 0x13, 0x12}) >= 5:
+        if len(imms & {0x61, 0x80, 0xFA, 0x50, 0x10, 0x13, 0x12}) >= 6:
             notes.append(f"Found UC opcode window at 0x{base:05x}")
             return dict(variant="uc", confidence="medium", source="opcode_window", notes=notes, already_zbee=False)
 
@@ -482,10 +482,12 @@ def print_detection(det):
         fname, img_t, desc = VARIANTS[v]
         print(f"  => Detected controller : {v.upper()} ({det['confidence']} confidence via {det['source']})")
         print(f"  => Recommended binary  : {fname} (IMAGE_TYPE {img_t} - {desc})")
+        if det["confidence"] != "high":
+            print("  => NOTE: Heuristic guess only. Try ZBee213-Pro-JD79656.bin first; if screen stays blank after green LED blinks, try UC / SSD1680 with --force.")
     elif v == "incompatible_212x104":
         print("  => DETECTED 212x104 PANEL (Stellar-MFN@)! NOT compatible with 250x122 ZBee213!")
     else:
-        print("  => Variant unknown from dump. Try ZBee213-Pro-JD79656.bin first, then SSD1680/UC.")
+        print("  => Variant unknown from dump. Try ZBee213-Pro-JD79656.bin (0x8213) first, then UC / SSD1680.")
 
 
 def main():
@@ -581,12 +583,18 @@ def main():
             if det["variant"] == "incompatible_212x104" and not args.force:
                 raise RuntimeError("Refusing to flash 250x122 firmware onto a 212x104 panel!")
 
-            if args.apply and det["variant"] in VARIANTS and fw_variant != "unknown" and fw_variant != det["variant"] and not args.force:
+            if args.apply and det["variant"] in VARIANTS and fw_variant != "unknown" and fw_variant != det["variant"]:
                 rec_name = VARIANTS[det["variant"]][0]
-                raise RuntimeError(
-                    f"VARIANT MISMATCH: Tag detected as {det['variant'].upper()} (use {rec_name}), "
-                    f"but you passed {args.firmware.name} ({fw_variant.upper()}). Pass --force to override."
-                )
+                if det["confidence"] == "high" and not args.force:
+                    raise RuntimeError(
+                        f"VARIANT MISMATCH: Tag detected as {det['variant'].upper()} (use {rec_name}), "
+                        f"but you passed {args.firmware.name} ({fw_variant.upper()}). Pass --force to override."
+                    )
+                if det["confidence"] != "high":
+                    print(
+                        f"WARNING: Heuristic suggested {det['variant'].upper()} ({det['confidence']} confidence); "
+                        f"proceeding with {args.firmware.name} ({fw_variant.upper()})."
+                    )
 
             if not args.apply:
                 print("Backup-only mode complete (no flash writes performed). Re-run with --apply to flash.")
