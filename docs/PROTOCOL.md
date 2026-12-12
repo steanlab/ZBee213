@@ -1,0 +1,47 @@
+# Protocol: ZBee213 on Zigbee (`250x122` BWR)
+
+ZBee213 is a Zigbee 3.0 Sleepy End Device (`modelId`: `"ZBee213"`, `manufacturerName`: `"steanlab"`). Standard clusters handle Basic, Power Configuration (battery voltage & percentage via `PB3`), Identify (green pulse-blink), Poll Control, Diagnostics, Zigbee OTA Upgrade, and an outgoing **On/Off (`0x0006`) client cluster** in `outClusterList` for NFC taps.
+
+Display layouts, icons, QR/chart rendering, custom images, LED alerts, and panel telemetry live in custom cluster `0xFC00` (`MANUFACTURER_CODE_NONE`).
+
+## OTA `IMAGE_TYPE`
+
+| Binary | `IMAGE_TYPE` | Target Hardware |
+| :--- | :--- | :--- |
+| `ZBee213-Pro-JD79656` | `0x8213` | Hanshow Stellar Pro-213R-N-E4LW (`JD79656`, `PB7=0` enable, `PA1` active-low busy) |
+| `ZBee213-SSD1680` | `0x8214` | Hanshow Stellar-M3N / MN@ (`SSD1680`, `PC5+PB7` enable, `PA1` active-high busy) |
+| `ZBee213-UC` | `0x8215` | Hanshow Stellar 2.13" `UC` revisions (`UC8151`/`UC8252`, `PC5` enable, `PA1` active-low busy) |
+
+## Cluster `0xFC00` Attributes
+
+| ID | Name | Type | Access | Details |
+| :--- | :--- | :--- | :--- | :--- |
+| `0x0000` | Line 1 | `CHAR_STR` (`0x42`) | R / W | UTF-8 text (`128`-B buffer), QR payload (`<= 106` B), or `[icon] Key|Value` for `dashboard` |
+| `0x0001` | Line 2 | `CHAR_STR` (`0x42`) | R / W | Title / QR caption / `dashboard` tile 2 |
+| `0x0002` | Line 3 | `CHAR_STR` (`0x42`) | R / W | Subtitle / `dashboard` tile 3 |
+| `0x0003` | Line 4 | `CHAR_STR` (`0x42`) | R / W | Footer / up to `44` ASCII chart points `chr(32 + 0..92)` / `dashboard` tile 4 |
+| `0x0004` | Accent | `UINT8` (`0x20`) | R / W | `0` normal, `1` yellow (falls back to red on BWR), `2` red |
+| `0x0005` | Panel timeouts | `UINT8` (`0x20`) | R, Reportable | `0..255` BUSY timeout count |
+| `0x0006` | Notify LED | `UINT8` (`0x20`) | R / W | `0` off, `1` red, `2` green, `3` blue, `4` yellow (`5 s` pulse-blink, resets to `0`) |
+| `0x0007` | Panel temp raw | `UINT16` (`0x21`) | R, Reportable | Raw 16-bit panel temp (`CMD 0x40` / `0x1B`, `temp_c = signed_i16 / 256.0`) |
+| `0x0008` | Invert | `BOOLEAN` (`0x10`) | R / W | `0` light background, `1` dark background |
+| `0x0009` | Icon | `UINT16` (`0x21`) | R / W | `0` none, `1..32` built-in `32x32` icons |
+| `0x000A` | Layout | `UINT8` (`0x20`) | R / W | `0` classic, `1` sensor, `2` alert, `3` qr, `4` chart, `5` custom, `6` dashboard |
+| `0x000B` | Refresh seq | `UINT16` (`0x21`) | R, Reportable | Increments on every completed refresh |
+| `0x000C` | Panel status | `UINT8` (`0x20`) | R, Reportable | `0` ok, `1` refreshing, `2` low_battery_skip, `3` busy_timeout, `4` qr_error, `5` img_error |
+| `0x000D` | Rotation | `UINT8` (`0x20`) | R / W | `0` = `0°` (`250x122`), `1` = `90°` (`122x250`), `2` = `180°`, `3` = `270°` |
+
+## Custom Image Upload Commands (`0xFC00`, Flash Slot `0x2E000..0x30FFF`)
+
+- `0x10` (`CMD_IMG_BEGIN`): `[totalLen:u32 LE][crc32:u32 LE][format:u8]` (`format 1` = LZ4 `2048`-B ring, `format 2` = per-scanline `32`-B XOR + LZ4, max `12,032` bytes).
+- `0x11` (`CMD_IMG_DATA`): `[offset:u32 LE][bytes...]` (contiguous chunks `<= 44` B, triggers `15 s` Zigbee fast-poll window and blocks deep sleep up to `30 s`).
+- `0x12` (`CMD_IMG_END`): Verifies CRC-32/ISO-HDLC and dry-runs `lz_check(250 lines x 32 bytes)`, commits header at `0x2E000`, and triggers refresh if `layout == 5`.
+- `0x13` (`CMD_IMG_ABORT`): Cancels active upload.
+
+Uncompressed frame geometry is `250` physical scanlines × `32` bytes/scanline (`8,000` bytes, `2 bpp` MSB-first: `0=Black`, `1=White`, `2/3=Red`, active pixels `0..121` with `6` trailing pad bits).
+
+## Built-in Icons (`0x0009` and Inline `[icon]` Prefix)
+
+`0: none`, `1: thermometer`, `2: humidity`, `3: door_open`, `4: door_closed`, `5: window_open`, `6: lock`, `7: unlock`, `8: sun`, `9: cloud`, `10: rain`, `11: snow`, `12: trash`, `13: washer`, `14: water_drop`, `15: flame`, `16: wifi`, `17: battery_low`, `18: alert`, `19: check`, `20: cross`, `21: bell`, `22: lightbulb`, `23: plug`, `24: home`, `25: battery_full`, `26: motion`, `27: garage`, `28: fan`, `29: air`, `30: moon`, `31: mail`, `32: energy`.
+
+Prefix any `line1..line4` string with `[icon_name] ` in Zigbee2MQTT (`0x1C, 0x40 + id` on the wire) or `Key|Value` in `dashboard`/`classic` layouts.
