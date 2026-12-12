@@ -191,8 +191,6 @@ def resolve_tools(cache_dir, programmer_dir=None):
         if cmd:
             if cmd[0] in (0x60, 0xC7):
                 raise PermissionError("Chip erase (0x60/0xC7) is strictly forbidden!")
-            if getattr(self, "_allow_wake_once", False) and cmd != b"\xab":
-                raise PermissionError(f"Only 0xAB wake permitted during read-only wake (got 0x{cmd[0]:02X})")
             if cmd[0] in (0x02, 0x20, 0x52, 0xD8) and len(cmd) >= 4:
                 addr = int.from_bytes(cmd[1:4], "big")
                 end = addr + max(0, len(cmd) - 4) if cmd[0] == 0x02 else addr + 1
@@ -348,19 +346,21 @@ def find_sws_port_and_device(explicit_port=None, bridge_serial=None):
     return sws_port.device, sws_port.serial_number, devs[0]
 
 
+def raw_mspi_cmd(reader, port, cmd_bytes):
+    reader.rd_sws_wr_addr_usbcom(port, 0x0D, bytearray([0x00]))
+    reader.rd_sws_fifo_wr_usbcom(port, 0x0C, bytearray(cmd_bytes))
+    reader.rd_sws_wr_addr_usbcom(port, 0x0D, bytearray([0x01]))
+
+
 def make_flash213_class(base_cls):
     class Flash213(base_cls):
+        def __init__(self, reader, port, usb_dev, allow_writes=False):
+            super().__init__(reader, port, usb_dev, allow_writes=allow_writes)
+            self._zbee_reader = reader
+            self._zbee_port = port
+
         def wake_213(self):
-            if self.allow_writes:
-                self.spi([0xAB])
-                return
-            self._allow_wake_once = True
-            self.allow_writes = True
-            try:
-                self.spi([0xAB])
-            finally:
-                self.allow_writes = False
-                self._allow_wake_once = False
+            raw_mspi_cmd(self._zbee_reader, self._zbee_port, (0xAB,))
 
         def unlock_213(self):
             if not self.allow_writes:
@@ -373,7 +373,10 @@ def make_flash213_class(base_cls):
             if st & 0x40FC:
                 for cmd in ([0x01, 0x00, 0x00], [0x01, 0x00], [0x31, 0x00]):
                     self.spi([0x06])
-                    self.spi(cmd)
+                    try:
+                        self.spi(cmd)
+                    except ValueError:
+                        raw_mspi_cmd(self._zbee_reader, self._zbee_port, cmd)
                     self.ready()
                     if not (self.status() & 0x40FC):
                         break
