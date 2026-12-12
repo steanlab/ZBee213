@@ -7,7 +7,7 @@ Wired flashing and backup guide for **Hanshow Stellar Pro-213R-N-E4LW**, **Stell
 ## Why `tools/flash_zbee213.py` is Required (Do Not Use `ZBee154`'s `flash_zbee.py` or WebSerial)
 
 1. **Unidirectional browser WebSerial flashers give false `"Done"` messages:** Newer Hanshow SPI flash chips (`0xEB6013`, `0x681013`) stay in **Deep Power-Down** if CPU Stop (`0x0602 = 0x05`) halts the MCU before `0xAB` is sent, and have **16-bit `SR1+SR2` (`0x407C`, `BP` + `CMP`)** write protection enabled. TX-only flashers have no readback and report `"Done"` even when every erase/write fails.
-2. **Stock `0x34000..0x3FFFF` bytes break `ZBee213` cold boot (`NV_1` collision):** Unlike `ZBee154`, `ZBee213` uses `0x34000..0x3FFFF` for Zigbee `NV_1` and `0x6E000..0x77FFF` for reset counter, `NV_2`, and Zigbee `MAC/F_Cfg`. On stock `Stellar Pro-213R-N-E4LW` tags, `0x34000..0x3CFFF` is filled with `0x00`, and `0x3D000..0x3F620` holds the factory display plugin and script table. Using `flash_zbee.py` from `ZBee154` (which only writes `0x00000..len` without wiping `0x34000..0x41FFF`) leaves `0x00`/plugin bytes inside `NV_1`, causing `nv_init()` and Zigbee pairing to fail.
+2. **Stock `0x34000..0x3FFFF` bytes break `ZBee213` cold boot (`NV_1` collision):** Unlike `ZBee154`, `ZBee213` uses `0x34000..0x3FFFF` for Zigbee `NV_1` and `0x6E000..0x77FFF` for reset counter, `NV_2`, and Zigbee `MAC/F_Cfg`. On stock `Stellar Pro-213R-N-E4LW` tags, `0x34000..0x3CFFF` is filled with `0x00`, and `0x3D000..0x3F620` contains active factory image data. Using `flash_zbee.py` from `ZBee154` (which only writes `0x00000..len` without wiping `0x34000..0x41FFF`) leaves `0x00`/plugin bytes inside `NV_1`, causing `nv_init()` and Zigbee pairing to fail.
 3. **Never run Chip Erase (`0x60` / `0xC7`):** Factory panel configuration (`0x7A000`), serial/barcode strings (`0x7D000`), and RF crystal load-capacitor calibration (`0x7F000 = 0x50`) live above `0x78000`. `tools/flash_zbee213.py` enforces a hard guard refusing any write or erase `>= 0x78000`.
 
 ---
@@ -53,7 +53,7 @@ The tool inspects `before-1.bin` automatically and recommends the matching binar
 
 | Detected Controller / Signature in `before-1.bin` | Recommended Firmware (`IMAGE_TYPE`) | Target Hardware |
 | :--- | :--- | :--- |
-| **`JD79656`** (`0x3D000` plugin + `0x4D/0xF3/0xAA/0xA8` + `PB7`) | **`ZBee213-Pro-JD79656.bin`** (`0x8213`) | `Stellar Pro-213R-N-E4LW` (and matching `M3N` batches) |
+| **`JD79656`** (`JD79656` (`PB7` + `0x4D/0xF3/0xAA/0xA8` + `PB7`) | **`ZBee213-Pro-JD79656.bin`** (`0x8213`) | `Stellar Pro-213R-N-E4LW` (and matching `M3N` batches) |
 | **`SSD1680`** (`01 F9 00` / `44 00 0F` / `45 F9 00` / `22 C7`) | **`ZBee213-SSD1680.bin`** (`0x8214`) | `SSD1680` `Stellar-M3N` / `MN@` batches |
 | **`UC8151 / UC8252`** (`61 80 00 FA` / `61 7A 00 FA`) | **`ZBee213-UC.bin`** (`0x8215`) | `UC` `Stellar 213` batches |
 | **`212x104` (`0x7A000` / `0x7E000` type `0x04`)** | **Aborted (Incompatible)** | Older `Stellar-MFN@` (`212x104`) hardware |
