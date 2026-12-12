@@ -1,0 +1,5 @@
+# ZHA Custom Quirk (`ZBee213`)
+
+Copy `quirk_zbee213.py` into Home Assistant's configured ZHA custom quirks directory, restart Home Assistant, and pair or reconfigure the `ZBee213` device.
+
+Exposes `Layout` (`Classic`, `Sensor`, `Alert`, `QR`, `Chart`, `Custom`, `Dashboard`), `Icon ID` (`0..32`), `Accent`, `Notify LED`, `Invert`, `Rotation` (`0°..270°`), and diagnostic sensors (`Panel status`, `Panel timeouts`, `Panel temp raw`, `Refresh seq`). Text lines (`0x0000..0x0003`) are written via `zha.set_zigbee_cluster_attribute` on cluster `0xFC00`. NFC taps arrive as standard `zha_event` (`command: toggle`) on outgoing cluster `0x0006`.
