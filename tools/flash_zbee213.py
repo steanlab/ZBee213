@@ -6,20 +6,23 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import struct
+import subprocess
 import sys
 import time
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+PROGRAMMER_REPO = "https://github.com/gerard780/hanshow-rp2040-programmer.git"
 PROGRAMMER_COMMIT = "6a044d631763308db7dfca55a9e2ec87ba63513b"
-DEPENDENCIES = {
-    "tools/speed/benchmark_readback.py": "db45b4242f76da6856c92551143c47394dd08b37416e712618718d1e4db247e0",
-    "tools/speed/flash_backend.py": "14e9eebbbc2191449bedf57b338fc44344d2fe06af1b2699457a7eed5c062101",
-    "tools/speed/write_validation.py": "bcd4faba70930438e3b977354d1a4fd02fc825667feb28883c86b23dd1ee6139",
-    "vendor/TLSR825xComFlasher.py": "2ea1b7c5266821e5d384a263daa7916bb4020fcdfb8f1ec0bed5842dcb94ca18",
-}
+REQUIRED_FILES = (
+    "tools/speed/benchmark_readback.py",
+    "tools/speed/flash_backend.py",
+    "tools/speed/write_validation.py",
+    "vendor/TLSR825xComFlasher.py",
+)
 
 FLASH_SIZE = 0x80000
 APP_LIMIT = 0x2E000
@@ -46,46 +49,135 @@ def sha256_hex(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def fix_ownership(path):
+    if not path.exists():
+        return
+    uid = os.environ.get("SUDO_UID")
+    gid = os.environ.get("SUDO_GID")
+    if uid is not None and gid is not None and hasattr(os, "geteuid") and os.geteuid() == 0:
+        u, g = int(uid), int(gid)
+        try:
+            targets = [path, *path.rglob("*")] if path.is_dir() else [path]
+            for p in targets:
+                os.chown(p, u, g)
+        except OSError:
+            pass
+
+
 def durable_write(path, data):
-    with path.open("xb") as f:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("wb") as f:
         f.write(data)
         f.flush()
         os.fsync(f.fileno())
+    os.replace(tmp, path)
 
 
-def checked_download(url, path, digest):
-    if path.exists():
-        data = path.read_bytes()
-    else:
-        print(f"Downloading {path.name}...", flush=True)
-        req = urllib.request.Request(url, headers={"User-Agent": "ZBee213-flasher/1"})
+def _find_reader_file(root_dir):
+    direct = root_dir / "vendor/TLSR825xComFlasher.py"
+    if direct.exists():
+        return direct
+    matches = list(root_dir.rglob("TLSR825xComFlasher.py"))
+    return matches[0] if matches else None
+
+
+def _is_valid_prog_dir(cand):
+    return (
+        (cand / "tools/speed/benchmark_readback.py").exists()
+        and (cand / "tools/speed/flash_backend.py").exists()
+        and (cand / "tools/speed/write_validation.py").exists()
+        and _find_reader_file(cand) is not None
+    )
+
+
+def _fetch_via_git(repo_dir):
+    git_bin = shutil.which("git")
+    if not git_bin:
+        return False
+    try:
+        if not (repo_dir / ".git").exists():
+            repo_dir.mkdir(parents=True, exist_ok=True)
+            subprocess.run([git_bin, "init", "-q"], cwd=repo_dir, stdin=subprocess.DEVNULL, check=True)
+            subprocess.run([git_bin, "remote", "add", "origin", PROGRAMMER_REPO], cwd=repo_dir, stdin=subprocess.DEVNULL, check=True)
+        subprocess.run(
+            [git_bin, "fetch", "-q", "--depth", "1", "origin", PROGRAMMER_COMMIT],
+            cwd=repo_dir,
+            stdin=subprocess.DEVNULL,
+            check=True,
+            timeout=90,
+        )
+        subprocess.run([git_bin, "checkout", "-q", "-f", PROGRAMMER_COMMIT], cwd=repo_dir, stdin=subprocess.DEVNULL, check=True)
+        return _is_valid_prog_dir(repo_dir)
+    except Exception:
+        return False
+
+
+def _fetch_via_https(raw_dir):
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    manifest_path = raw_dir / "manifest.json"
+    manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
+    base = f"https://raw.githubusercontent.com/gerard780/hanshow-rp2040-programmer/{PROGRAMMER_COMMIT}/"
+
+    if manifest.get("commit") != PROGRAMMER_COMMIT:
+        manifest = {"commit": PROGRAMMER_COMMIT, "files": {}}
+
+    changed = False
+    for rel in REQUIRED_FILES:
+        dst = raw_dir / rel
+        expected = manifest["files"].get(rel)
+        if dst.exists() and expected:
+            data = dst.read_bytes()
+            if sha256_hex(data) == expected:
+                continue
+        print(f"Downloading {Path(rel).name}...", flush=True)
+        req = urllib.request.Request(base + rel, headers={"User-Agent": "ZBee213-flasher/1"})
         with urllib.request.urlopen(req, timeout=60) as resp:
             data = resp.read(2 * 1024 * 1024 + 1)
-        if sha256_hex(data) != digest:
-            raise RuntimeError(f"Download hash mismatch for {path.name}")
-        durable_write(path, data)
-    if sha256_hex(data) != digest:
-        raise RuntimeError(f"Cached dependency hash mismatch for {path.name}")
-    return data
+        compile(data.decode("utf-8"), rel, "exec")
+        durable_write(dst, data)
+        manifest["files"][rel] = sha256_hex(data)
+        changed = True
+
+    if changed or not manifest_path.exists():
+        durable_write(manifest_path, (json.dumps(manifest, indent=2) + "\n").encode("utf-8"))
+    return _is_valid_prog_dir(raw_dir)
 
 
 def resolve_tools(cache_dir, programmer_dir=None):
+    prog_root = None
     if programmer_dir is not None:
-        bench_py = programmer_dir / "tools/speed/benchmark_readback.py"
-        if not bench_py.exists():
+        if not _is_valid_prog_dir(programmer_dir):
             raise FileNotFoundError(f"Programmer directory invalid: {programmer_dir}")
-        sys.path.insert(0, str(programmer_dir))
-        sys.path.insert(0, str(programmer_dir / "tools/speed"))
-        reader_path = programmer_dir / "vendor/TLSR825xComFlasher.py"
-        if not reader_path.exists():
-            reader_path = next(programmer_dir.rglob("TLSR825xComFlasher.py"))
+        prog_root = programmer_dir
     else:
-        cache_dir.mkdir(parents=True, exist_ok=True)
-        base = f"https://raw.githubusercontent.com/gerard780/hanshow-rp2040-programmer/{PROGRAMMER_COMMIT}/"
-        for rel, dig in DEPENDENCIES.items():
-            checked_download(base + rel, cache_dir / Path(rel).name, dig)
-        sys.path.insert(0, str(cache_dir.resolve()))
-        reader_path = cache_dir / "TLSR825xComFlasher.py"
+        for cand in (
+            Path.cwd(),
+            Path(__file__).resolve().parent,
+            Path(__file__).resolve().parent.parent,
+            Path.home() / "hanshow-rp2040-programmer",
+            cache_dir / "hanshow-rp2040-programmer",
+            cache_dir / "raw",
+        ):
+            if _is_valid_prog_dir(cand):
+                prog_root = cand
+                break
+
+        if prog_root is None:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            git_dir = cache_dir / "hanshow-rp2040-programmer"
+            raw_dir = cache_dir / "raw"
+            if _fetch_via_git(git_dir):
+                prog_root = git_dir
+            elif _fetch_via_https(raw_dir):
+                prog_root = raw_dir
+            else:
+                raise RuntimeError("Could not obtain hanshow-rp2040-programmer tools")
+            fix_ownership(cache_dir)
+
+    sys.path.insert(0, str(prog_root))
+    sys.path.insert(0, str(prog_root / "tools/speed"))
+    reader_path = _find_reader_file(prog_root)
 
     import benchmark_readback as bench
     import flash_backend as fb
@@ -127,8 +219,8 @@ def identify_firmware_variant(fw_bytes, fw_path=None):
     """Identify which ZBee213 target a compiled .bin belongs to."""
     if b"\x8b\x9c\x96\x0f" in fw_bytes:
         return "ssd1680", "binary rodata (SSD1680 booster 8B 9C 96 0F)"
-    if b"\x80\x00\xfa" in fw_bytes and b"ZBee213" in fw_bytes:
-        return "uc", "binary rodata (UC resolution 80 00 FA)"
+    if b"\x00\x80\x00\xfa" in fw_bytes and b"ZBee213" in fw_bytes:
+        return "uc", "binary rodata (UC resolution 00 80 00 FA)"
     if b"ZBee213" in fw_bytes:
         imms = _tmovs_r0_set(fw_bytes)
         if {0x4D, 0xF3, 0xAA, 0xA8}.issubset(imms):
@@ -150,7 +242,6 @@ def detect_tag_variant(before):
         raise RuntimeError(f"Expected {FLASH_SIZE} B dump, got {len(before)} B")
 
     notes = []
-    # Check 0x7A000 / 0x7E000 resolution metadata
     if before[0x7A000:0x7A010] != b"\xff" * 16:
         ptype = before[0x7A025]
         h, w, code = struct.unpack_from("<HHH", before, 0x7A028)
@@ -163,13 +254,11 @@ def detect_tag_variant(before):
         if (w, h) == (104, 212):
             return dict(variant="incompatible_212x104", confidence="high", source="0x7E000", notes=notes, already_zbee=False)
 
-    # Case 1: Tag already runs ZBee213
     if b"ZBee213" in before[:APP_LIMIT]:
         v, src = identify_firmware_variant(before[:APP_LIMIT])
         notes.append(f"Existing ZBee213 firmware detected ({src})")
         return dict(variant=v, confidence="high", source="existing_zbee213", notes=notes, already_zbee=True)
 
-    # Case 2: Stock Hanshow with 0x3D000 loadable plugin + 0x3F400 vtable/script
     has_script_ptr = b"\x00\xf4\x03\x00" in before[0x0D000:0x2E000]
     plugin = before[0x3D000:0x3E000]
     plugin_active = plugin[:64] not in (b"\xff" * 64, b"\x00" * 64)
@@ -190,7 +279,6 @@ def detect_tag_variant(before):
         if len(uc_hits) >= 5:
             return dict(variant="uc", confidence="high", source="0x3D000_plugin", notes=notes, already_zbee=False)
 
-    # Case 3: Single-image stock/OEPL/ATC firmware inside 0x00000..0x3FFFF
     app = before[:0x40000]
     if any(p in app for p in (b"\x01\xf9\x00", b"\x44\x00\x0f", b"\x45\xf9\x00", b"\x8b\x9c\x96\x0f")):
         notes.append("Found SSD1680 250x122 raw command signature in 0x00000..0x3FFFF")
@@ -278,11 +366,50 @@ def make_flash213_class(base_cls):
             after = self.status()
             if after & 0x40FC:
                 raise RuntimeError(f"Failed to clear flash protection: status=0x{after:04x}")
-            # Restore clean 0x002C/0x382C upper protection only if protection was originally enabled
             self.protection = ((after & 0x3800) | 0x2C) if (st & 0x7C) else (after & 0x3800)
             self.unlocked = True
             return st, after
     return Flash213
+
+
+def sws_write_reg(reader, port, addr, data):
+    fn = getattr(reader, "rd_sws_wr_addr_usbcom", None) or getattr(reader, "sws_wr_addr_usbcom", None)
+    if fn is not None:
+        return fn(port, addr, data)
+    return reader.rd_wr_usbcom_blk(port, reader.sws_wr_addr(addr, data))
+
+
+def activate_and_halt(reader, bench, port, usb_dev, tact_ms):
+    for attempt in range(1, 3):
+        port.dtr = True
+        print(f"Activating SWire ({tact_ms} ms, attempt {attempt}/2)...")
+        reader.activate(port, tact_ms)
+        port.dtr = False
+        if reader.set_sws_auto_speed(port):
+            break
+        if attempt == 2:
+            raise RuntimeError(
+                "SWS calibration failed (check GP0/GP1/GP2 wiring, remove battery, "
+                "try -b 460800 or tap RST to GND during Activate)"
+            )
+
+    sws_write_reg(reader, port, 0x0602, [0x05])
+    uart_halt = bytes(reader.sws_read_data(port, 0x0602, 1))
+    if uart_halt != b"\x05":
+        raise RuntimeError(
+            f"CPU halt did not verify over UART-SWS: 0x0602=0x{uart_halt.hex() or 'empty'} "
+            "(check GP2 -> NRST or tap RST to GND during Activate)"
+        )
+
+    pio_halt = bench.block_read(reader, port, usb_dev, 0x602, 1)
+    if pio_halt != b"\x05":
+        if reader.set_sws_speed(port, 24000000):
+            sws_write_reg(reader, port, 0x0602, [0x05])
+            pio_halt = bench.block_read(reader, port, usb_dev, 0x602, 1)
+        if pio_halt != b"\x05":
+            raise RuntimeError(
+                f"CPU halt PIO mismatch (uart=0x05, pio=0x{pio_halt.hex() or 'empty'}; try -b 460800)"
+            )
 
 
 def snapshot_512k(flash, out_path):
@@ -350,7 +477,7 @@ def main():
     ap.add_argument("-p", "--port", help="RP2040-Zero SWS serial port (if00, auto-detected if omitted)")
     ap.add_argument("--bridge-serial", help="Specific RP2040 bridge serial number")
     ap.add_argument("-b", "--baud", type=int, default=921600, choices=(460800, 921600, 1500000, 2000000))
-    ap.add_argument("-t", "--tact", type=int, default=3500, help="SWire activation window in ms")
+    ap.add_argument("-t", "--tact", type=int, default=5000, help="SWire activation window in ms")
     ap.add_argument("--apply", action="store_true", help="Write firmware to flash (without --apply, backup & detect only)")
     ap.add_argument("--no-wipe-nv", action="store_true", help="Preserve custom image & Zigbee NV (for ZBee213 upgrades)")
     ap.add_argument("--allow-non-zbee", action="store_true", help="Allow restoring stock/non-ZBee213 binary <= 184 KiB")
@@ -394,7 +521,6 @@ def main():
     bench.select_825x_width(usb_dev)
 
     out_dir = args.output or Path("zbee213-backup-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
-    out_dir.mkdir(parents=True, exist_ok=False)
 
     Flash213 = make_flash213_class(ConservativeFlash)
     conn = serial.Serial(port=None, baudrate=args.baud, timeout=0.1, write_timeout=3, exclusive=True)
@@ -403,15 +529,7 @@ def main():
 
     with conn as port:
         flash = Flash213(reader, port, usb_dev, allow_writes=args.apply)
-        port.dtr = True
-        print(f"Activating SWire ({args.tact} ms)...")
-        reader.activate(port, args.tact)
-        port.dtr = False
-
-        if not (reader.set_sws_auto_speed(port) and reader.set_sws_speed(port, 24000000)):
-            raise RuntimeError("SWS calibration failed (check GP0/GP1/GP2 wiring and remove tag battery)")
-        if bench.block_read(reader, port, usb_dev, 0x602, 1) != b"\x05":
-            raise RuntimeError("CPU halt (0x0602 == 0x05) did not verify")
+        activate_and_halt(reader, bench, port, usb_dev, args.tact)
 
         chip_id = bytes(reader.sws_read_data(port, 0x7D, 3)).hex()
         if chip_id != "026255":
@@ -426,96 +544,100 @@ def main():
         st_now = flash.status()
         print(f"Chip={chip_id} JEDEC={jedec} ({'known' if jedec in JEDEC_KNOWN else 'unlisted'}) status=0x{st_now:04x}")
 
-        print("Taking mandatory 512 KiB backup #1...")
-        before1 = snapshot_512k(flash, out_dir / "before-1.bin")
-        print("Verifying 512 KiB backup #2...")
-        before2 = snapshot_512k(flash, out_dir / "before-2.bin")
-        if before1 != before2:
-            raise RuntimeError("Backup #1 and #2 differ! Aborting without writing.")
-        print(f"Verified 512 KiB backup saved to {out_dir}/before-1.bin (SHA-256={sha256_hex(before1)})")
+        out_dir.mkdir(parents=True, exist_ok=False)
+        try:
+            print("Taking mandatory 512 KiB backup #1...")
+            before1 = snapshot_512k(flash, out_dir / "before-1.bin")
+            print("Verifying 512 KiB backup #2...")
+            before2 = snapshot_512k(flash, out_dir / "before-2.bin")
+            if before1 != before2:
+                raise RuntimeError("Backup #1 and #2 differ! Aborting without writing.")
+            print(f"Verified 512 KiB backup saved to {out_dir}/before-1.bin (SHA-256={sha256_hex(before1)})")
 
-        det = detect_tag_variant(before1)
-        print_detection(det)
-        (out_dir / "identity.json").write_text(
-            json.dumps(dict(chip_id=chip_id, jedec=jedec, uid=uid.hex(), status=hex(st_now),
-                            backup_sha256=sha256_hex(before1), detection=det), indent=2) + "\n"
-        )
-
-        if det["variant"] == "incompatible_212x104" and not args.force:
-            raise RuntimeError("Refusing to flash 250x122 firmware onto a 212x104 panel!")
-
-        if args.apply and det["variant"] in VARIANTS and fw_variant != "unknown" and fw_variant != det["variant"] and not args.force:
-            rec_name = VARIANTS[det["variant"]][0]
-            raise RuntimeError(
-                f"VARIANT MISMATCH: Tag detected as {det['variant'].upper()} (use {rec_name}), "
-                f"but you passed {args.firmware.name} ({fw_variant.upper()}). Pass --force to override."
+            det = detect_tag_variant(before1)
+            print_detection(det)
+            (out_dir / "identity.json").write_text(
+                json.dumps(dict(chip_id=chip_id, jedec=jedec, uid=uid.hex(), status=hex(st_now),
+                                backup_sha256=sha256_hex(before1), detection=det), indent=2) + "\n"
             )
 
-        if not args.apply:
-            print("Backup-only mode complete (no flash writes performed). Re-run with --apply to flash.")
-            return 0
+            if det["variant"] == "incompatible_212x104" and not args.force:
+                raise RuntimeError("Refusing to flash 250x122 firmware onto a 212x104 panel!")
 
-        if det["already_zbee"] and not args.no_wipe_nv:
-            print("Note: Tag already runs ZBee213; clearing NV as requested (use --no-wipe-nv next time to keep Zigbee pairing).")
+            if args.apply and det["variant"] in VARIANTS and fw_variant != "unknown" and fw_variant != det["variant"] and not args.force:
+                rec_name = VARIANTS[det["variant"]][0]
+                raise RuntimeError(
+                    f"VARIANT MISMATCH: Tag detected as {det['variant'].upper()} (use {rec_name}), "
+                    f"but you passed {args.firmware.name} ({fw_variant.upper()}). Pass --force to override."
+                )
 
-        wipe_nv = not args.no_wipe_nv
-        padded, expected, order = build_plan(before1, firmware, wipe_nv=wipe_nv)
-        print(f"Write plan: {len(order)} sectors to update (wipe_nv={wipe_nv}, protected >= 0x{FACTORY_START:05x})")
+            if not args.apply:
+                print("Backup-only mode complete (no flash writes performed). Re-run with --apply to flash.")
+                return 0
 
-        if order:
-            # Flash conservative writes work reliably at <= 921600 baud
-            if port.baudrate > 921600:
+            if det["already_zbee"] and not args.no_wipe_nv:
+                print("Note: Tag already runs ZBee213; clearing NV as requested (use --no-wipe-nv next time to keep Zigbee pairing).")
+
+            wipe_nv = not args.no_wipe_nv
+            padded, expected, order = build_plan(before1, firmware, wipe_nv=wipe_nv)
+            print(f"Write plan: {len(order)} sectors to update (wipe_nv={wipe_nv}, protected >= 0x{FACTORY_START:05x})")
+
+            if order:
+                if port.baudrate > 921600:
+                    usb_dev.ctrl_transfer(0x40, 0x12, 0, 0, b"", timeout=2000)
+                    time.sleep(0.06)
+                    port.reset_input_buffer()
+                    reader.rd_wr_usbcom_blk(port, reader.sws_code_end())
+                    port.baudrate = 921600
+                    if not reader.set_sws_auto_speed(port):
+                        reader.set_sws_speed(port, 24000000)
+
+                st_before, st_unlocked = flash.unlock_213()
+                print(f"Flash status unlocked: 0x{st_before:04x} -> 0x{st_unlocked:04x}")
+                if args.no_relock:
+                    flash.protection = None
+
+                touched = []
+                try:
+                    for idx, off in enumerate(order, 1):
+                        if bench.block_read(reader, port, usb_dev, 0x602, 1) != b"\x05":
+                            raise RuntimeError("CPU exited halt mid-write")
+                        touched.append(off)
+                        flash.rewrite_sector(off, expected[off : off + SECTOR], expected_before=before1[off : off + SECTOR])
+                        print(f"  [{idx}/{len(order)}] 0x{off:05x} OK", flush=True)
+
+                    print("Verifying full 512 KiB post-write readback...")
+                    after = snapshot_512k(flash, out_dir / "after.bin")
+                    if after != expected:
+                        raise RuntimeError("Post-write 512 KiB verification mismatch!")
+                    if after[FACTORY_START:] != before1[FACTORY_START:]:
+                        raise RuntimeError("Factory region >= 0x78000 changed! Rolling back!")
+                    print(f"Verified OK! Full flash matches expected image (SHA-256={sha256_hex(after)})")
+                except BaseException as err:
+                    print(f"ERROR during write/verify ({err}); rolling back touched sectors from before-1.bin...", flush=True)
+                    for off in sorted(set(touched) - {0}) + ([0] if 0 in touched else []):
+                        flash.rewrite_sector(off, before1[off : off + SECTOR], flash.read_sector(off))
+                    raise
+                finally:
+                    if flash.protection is not None:
+                        flash.restore_protection()
+                        print(f"Protection restored: 0x{flash.status():04x}")
+            else:
+                print("All target sectors already match expected bytes.")
+
+            if args.run:
                 usb_dev.ctrl_transfer(0x40, 0x12, 0, 0, b"", timeout=2000)
                 time.sleep(0.06)
                 port.reset_input_buffer()
                 reader.rd_wr_usbcom_blk(port, reader.sws_code_end())
-                port.baudrate = 921600
-                reader.set_sws_speed(port, 24000000)
-
-            st_before, st_unlocked = flash.unlock_213()
-            print(f"Flash status unlocked: 0x{st_before:04x} -> 0x{st_unlocked:04x}")
-            if args.no_relock:
-                flash.protection = None
-
-            touched = []
-            try:
-                for idx, off in enumerate(order, 1):
-                    if bench.block_read(reader, port, usb_dev, 0x602, 1) != b"\x05":
-                        raise RuntimeError("CPU exited halt mid-write")
-                    touched.append(off)
-                    flash.rewrite_sector(off, expected[off : off + SECTOR], expected_before=before1[off : off + SECTOR])
-                    print(f"  [{idx}/{len(order)}] 0x{off:05x} OK", flush=True)
-
-                print("Verifying full 512 KiB post-write readback...")
-                after = snapshot_512k(flash, out_dir / "after.bin")
-                if after != expected:
-                    raise RuntimeError("Post-write 512 KiB verification mismatch!")
-                if after[FACTORY_START:] != before1[FACTORY_START:]:
-                    raise RuntimeError("Factory region >= 0x78000 changed! Rolling back!")
-                print(f"Verified OK! Full flash matches expected image (SHA-256={sha256_hex(after)})")
-            except BaseException as err:
-                print(f"ERROR during write/verify ({err}); rolling back touched sectors from before-1.bin...", flush=True)
-                for off in sorted(set(touched) - {0}) + ([0] if 0 in touched else []):
-                    flash.rewrite_sector(off, before1[off : off + SECTOR], flash.read_sector(off))
-                raise
-            finally:
-                if flash.protection is not None:
-                    flash.restore_protection()
-                    print(f"Protection restored: 0x{flash.status():04x}")
-        else:
-            print("All target sectors already match expected bytes.")
-
-        if args.run:
-            usb_dev.ctrl_transfer(0x40, 0x12, 0, 0, b"", timeout=2000)
-            time.sleep(0.06)
-            port.reset_input_buffer()
-            reader.rd_wr_usbcom_blk(port, reader.sws_code_end())
-            flash.checked(0x0D, [1])
-            flash.checked(0xB3, [0])
-            flash.checked(0x6F, [0x20])
-            print("CPU soft-reset sent. Disconnect SWS/VCC and power tag via battery.")
-        else:
-            print("Done! Disconnect SWS/VCC and insert a 3.0 V battery.")
+                flash.checked(0x0D, [1])
+                flash.checked(0xB3, [0])
+                flash.checked(0x6F, [0x20])
+                print("CPU soft-reset sent. Disconnect SWS/VCC and power tag via battery.")
+            else:
+                print("Done! Disconnect SWS/VCC and insert a 3.0 V battery.")
+        finally:
+            fix_ownership(out_dir)
     return 0
 
 
