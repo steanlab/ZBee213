@@ -191,6 +191,8 @@ def resolve_tools(cache_dir, programmer_dir=None):
         if cmd:
             if cmd[0] in (0x60, 0xC7):
                 raise PermissionError("Chip erase (0x60/0xC7) is strictly forbidden!")
+            if getattr(self, "_allow_wake_once", False) and cmd != b"\xab":
+                raise PermissionError(f"Only 0xAB wake permitted during read-only wake (got 0x{cmd[0]:02X})")
             if cmd[0] in (0x02, 0x20, 0x52, 0xD8) and len(cmd) >= 4:
                 addr = int.from_bytes(cmd[1:4], "big")
                 end = addr + max(0, len(cmd) - 4) if cmd[0] == 0x02 else addr + 1
@@ -348,10 +350,22 @@ def find_sws_port_and_device(explicit_port=None, bridge_serial=None):
 
 def make_flash213_class(base_cls):
     class Flash213(base_cls):
+        def wake_213(self):
+            if self.allow_writes:
+                self.spi([0xAB])
+                return
+            self._allow_wake_once = True
+            self.allow_writes = True
+            try:
+                self.spi([0xAB])
+            finally:
+                self.allow_writes = False
+                self._allow_wake_once = False
+
         def unlock_213(self):
             if not self.allow_writes:
                 raise PermissionError("Flash writes disabled")
-            self.spi([0xAB])
+            self.wake_213()
             time.sleep(0.005)
             st = self.status()
             if st not in (0x00, 0x2C, 0x3800, 0x382C):
@@ -535,7 +549,7 @@ def main():
         if chip_id != "026255":
             raise RuntimeError(f"Unexpected Telink chip ID: {chip_id} (expected 026255)")
 
-        flash.spi([0xAB])
+        flash.wake_213()
         time.sleep(0.005)
         jedec = flash.spi([0x9F], 3).hex()
         uid = flash.spi([0x4B, 0, 0, 0, 0], 16)
