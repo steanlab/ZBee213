@@ -12,6 +12,9 @@ PALETTE = (
 )
 IDX_MAP = (0, 1, 3)
 
+RESAMPLE_LANCZOS = getattr(getattr(Image, "Resampling", Image), "LANCZOS")
+DITHER_FS = getattr(getattr(Image, "Dither", Image), "FLOYDSTEINBERG")
+
 
 def make_test_card():
     im = Image.new("RGB", (250, 122), (255, 255, 255))
@@ -27,11 +30,11 @@ def make_test_card():
 
 
 def quantize_bwr(im, w, h):
-    im = im.convert("RGB").resize((w, h), Image.Resampling.LANCZOS)
+    im = im.convert("RGB").resize((w, h), RESAMPLE_LANCZOS)
     pal_img = Image.new("P", (1, 1))
     flat = [c for rgb in PALETTE for c in rgb] + [0] * (256 - 3) * 3
     pal_img.putpalette(flat)
-    q = im.quantize(palette=pal_img, dither=Image.Dither.FLOYDSTEINBERG)
+    q = im.quantize(palette=pal_img, dither=DITHER_FS)
     return [IDX_MAP[v] for v in q.getdata()]
 
 
@@ -126,7 +129,8 @@ def main():
     im = make_test_card() if args.test else Image.open(args.image)
     px = quantize_bwr(im, w, h)
     comp = lz_compress(xor_lines(pack_scanlines(px, rot_idx)))
-    assert len(comp) <= 12032, f"Too complex ({len(comp)} B > 12032 B)"
+    if len(comp) > 12032:
+        raise ValueError(f"Too complex ({len(comp)} B > 12032 B)")
     payload = {"custom_image": {"data": base64.b64encode(comp).decode(), "compressed": True, "format": 2}}
     print(f"# Compressed size: {len(comp)} / 12032 bytes")
     print(json.dumps(payload))

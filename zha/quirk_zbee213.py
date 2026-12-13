@@ -61,16 +61,17 @@ class ZBee213PanelCluster(CustomCluster):
         line2 = ZCLAttributeDef(id=0x0001, type=t.CharacterString, access="rw", is_manufacturer_specific=False)
         line3 = ZCLAttributeDef(id=0x0002, type=t.CharacterString, access="rw", is_manufacturer_specific=False)
         line4 = ZCLAttributeDef(id=0x0003, type=t.CharacterString, access="rw", is_manufacturer_specific=False)
-        accent = ZCLAttributeDef(id=0x0004, type=ZBee213PanelAccent, access="rw", is_manufacturer_specific=False)
+        # Firmware stores/expects ZCL_DATA_TYPE_UINT8 (0x20) on the wire, not enum8 (0x30)
+        accent = ZCLAttributeDef(id=0x0004, type=t.uint8_t, access="rw", is_manufacturer_specific=False)
         panel_timeouts = ZCLAttributeDef(id=0x0005, type=t.uint8_t, access="r", is_manufacturer_specific=False)
-        notify_led = ZCLAttributeDef(id=0x0006, type=ZBee213PanelLed, access="rw", is_manufacturer_specific=False)
+        notify_led = ZCLAttributeDef(id=0x0006, type=t.uint8_t, access="rw", is_manufacturer_specific=False)
         panel_temp_raw = ZCLAttributeDef(id=0x0007, type=t.uint16_t, access="r", is_manufacturer_specific=False)
         invert = ZCLAttributeDef(id=0x0008, type=t.Bool, access="rw", is_manufacturer_specific=False)
         icon = ZCLAttributeDef(id=0x0009, type=t.uint16_t, access="rw", is_manufacturer_specific=False)
-        layout = ZCLAttributeDef(id=0x000A, type=ZBee213PanelLayout, access="rw", is_manufacturer_specific=False)
+        layout = ZCLAttributeDef(id=0x000A, type=t.uint8_t, access="rw", is_manufacturer_specific=False)
         refresh_seq = ZCLAttributeDef(id=0x000B, type=t.uint16_t, access="r", is_manufacturer_specific=False)
-        panel_status = ZCLAttributeDef(id=0x000C, type=ZBee213PanelStatus, access="r", is_manufacturer_specific=False)
-        rotation = ZCLAttributeDef(id=0x000D, type=ZBee213PanelRotation, access="rw", is_manufacturer_specific=False)
+        panel_status = ZCLAttributeDef(id=0x000C, type=t.uint8_t, access="r", is_manufacturer_specific=False)
+        rotation = ZCLAttributeDef(id=0x000D, type=t.uint8_t, access="rw", is_manufacturer_specific=False)
 
 
 (

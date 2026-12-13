@@ -2,7 +2,7 @@ blueprint:
   name: ZBee213 — Smart Sensor Display (250x122)
   description: >
     Displays 1 or 2 sensors on the 2.13" ZBee213 tag with inline secondary icon,
-    delta hysteresis, high-threshold red highlight, and battery-safe throttling.
+    high-threshold red highlight, hash-based deduplication, and battery-safe throttling.
   domain: automation
   input:
     z2m_base_topic:
@@ -63,8 +63,8 @@ blueprint:
         entity:
           domain: binary_sensor
     min_delta:
-      name: Minimum Value Change (hysteresis)
-      default: 0.5
+      name: Minimum Value Change (Deprecated — kept for compatibility; throttled by interval & firmware hash)
+      default: 0
       selector:
         number:
           min: 0
@@ -78,6 +78,11 @@ blueprint:
           min: 5
           max: 240
           unit_of_measurement: min
+    show_timestamp:
+      name: Show Update Time (HH:MM) on Line 4 (forces refresh when time changes)
+      default: false
+      selector:
+        boolean:
     alert_threshold:
       name: High Threshold (switches accent to red)
       default: 999999
@@ -112,8 +117,8 @@ variables:
   secondary_ent: !input secondary_sensor
   sec_icon: !input secondary_icon
   pres_ent: !input presence_sensor
-  delta_thr: !input min_delta
   min_mins: !input min_interval_minutes
+  with_ts: !input show_timestamp
   thr_val: !input alert_threshold
   accent_col: !input accent
   invert_flag: !input dark_mode
@@ -122,6 +127,9 @@ triggers:
   - trigger: state
     entity_id: !input primary_sensor
     id: sensor_change
+  - trigger: time_pattern
+    minutes: "/10"
+    id: poll_tick
   - trigger: homeassistant
     event: start
     id: ha_start
@@ -136,15 +144,8 @@ conditions:
       {% if trigger.id == 'ha_start' %}
         true
       {% else %}
-        {% set time_ok = this.attributes.last_triggered is none or
-           (now() - this.attributes.last_triggered).total_seconds() >= (min_mins | int(30) * 60) %}
-        {% set old_v = trigger.from_state.state | float(none) if trigger.from_state is defined and trigger.from_state else none %}
-        {% set new_v = trigger.to_state.state | float(none) if trigger.to_state is defined and trigger.to_state else none %}
-        {% if old_v is not none and new_v is not none and (delta_thr | float(0)) > 0 %}
-          {{ time_ok and ((new_v - old_v) | abs >= (delta_thr | float)) }}
-        {% else %}
-          {{ time_ok }}
-        {% endif %}
+        {{ this.attributes.last_triggered is none or
+           (now() - this.attributes.last_triggered).total_seconds() >= (min_mins | int(30) * 60 - 15) }}
       {% endif %}
 
 actions:
@@ -184,7 +185,7 @@ actions:
           'line1': l1,
           'line2': title_txt,
           'line3': l3,
-          'line4': now().strftime('%H:%M'),
+          'line4': now().strftime('%H:%M') if with_ts else '',
           'accent': ac,
           'invert': invert_flag
         } | to_json }}

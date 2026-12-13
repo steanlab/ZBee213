@@ -30,10 +30,10 @@ FACTORY_START = 0x78000
 SECTOR = 4096
 JEDEC_KNOWN = ("eb6013", "681013", "856013", "c86013", "5e6013", "0b4013")
 
-# Stock Hanshow/OEPL regions that ZBee213 uses for custom image slot, NV_1, OTA, CFG, and NV_2.
+# Stock Hanshow/OEPL regions that ZBee213 uses for A/B image slots, NV_1, OTA, CFG, and NV_2.
 # Strictly < 0x78000 so factory calibration/config (0x7A000..0x7FFFF) is never modified.
 WIPE_RANGES = (
-    (0x2E000, 0x31000),  # Custom image slot (clean header)
+    (0x2E000, 0x34000),  # Custom image A/B slots (0x2E000..0x30FFF and 0x31000..0x33FFF)
     (0x34000, 0x42000),  # NV_1 (0x34000..0x3FFFF) + OTA start (0x40000..0x41FFF)
     (0x6E000, 0x78000),  # CFG_PRE_INSTALL_CODE, CFG_FACTORY_RST_CNT, NV_2, MAC, F_Cfg
 )
@@ -219,12 +219,12 @@ def identify_firmware_variant(fw_bytes, fw_path=None):
     """Identify which ZBee213 target a compiled .bin belongs to."""
     if b"\x8b\x9c\x96\x0f" in fw_bytes:
         return "ssd1680", "binary rodata (SSD1680 booster 8B 9C 96 0F)"
-    if b"\x00\x80\x00\xfa" in fw_bytes and b"ZBee213" in fw_bytes:
-        return "uc", "binary rodata (UC resolution 00 80 00 FA)"
     if b"ZBee213" in fw_bytes:
         imms = _tmovs_r0_set(fw_bytes)
         if {0x4D, 0xF3, 0xAA, 0xA8}.issubset(imms):
             return "jd79656", "binary opcodes (JD79656 4D/F3/AA/A8)"
+        if b"\x80\x00\xfa" in fw_bytes:
+            return "uc", "binary rodata (UC resolution 80 00 FA)"
     if fw_path is not None:
         nm = Path(fw_path).name.lower()
         if "jd79656" in nm:
@@ -291,13 +291,13 @@ def detect_tag_variant(before):
         win = app[base : base + 0x160]
         imms = _tmovs_r0_set(win)
         if len(imms & {0x4D, 0xF3, 0xAA, 0xA8, 0xB3, 0xB4}) >= 4:
-            notes.append(f"Found JD79656 opcode window at 0x{base:05x}")
+            notes.append(f"Heuristic JD79656 opcode window at 0x{base:05x}")
             return dict(variant="jd79656", confidence="medium", source="opcode_window", notes=notes, already_zbee=False)
         if len(imms & {0x44, 0x45, 0x4E, 0x4F, 0x24, 0x26, 0x22, 0xF9}) >= 6 and (imms & {0x24, 0x26}) and (imms & {0x44, 0x45}):
-            notes.append(f"Found SSD1680 opcode window at 0x{base:05x}")
+            notes.append(f"Heuristic SSD1680 opcode window at 0x{base:05x}")
             return dict(variant="ssd1680", confidence="medium", source="opcode_window", notes=notes, already_zbee=False)
         if len(imms & {0x61, 0x80, 0xFA, 0x50, 0x10, 0x13, 0x12}) >= 6:
-            notes.append(f"Found UC opcode window at 0x{base:05x}")
+            notes.append(f"Heuristic UC opcode window at 0x{base:05x}")
             return dict(variant="uc", confidence="medium", source="opcode_window", notes=notes, already_zbee=False)
 
     notes.append("No decisive EPD signature found in dump")
@@ -306,8 +306,8 @@ def detect_tag_variant(before):
 
 def find_sws_port_and_device(explicit_port=None, bridge_serial=None):
     import serial.tools.list_ports
-    import usb.core
     import usb.backend.libusb1
+    import usb.core
 
     try:
         import libusb_package
@@ -456,7 +456,7 @@ def validate_binary(fw_path, allow_non_zbee=False):
     return raw
 
 
-def build_plan(before, firmware, wipe_nv=True):
+def build_plan(before, firmware, wipe_nv=True, preserve_rf_cal=True):
     padded = firmware + b"\xff" * (-len(firmware) % SECTOR)
     buf = bytearray(before)
     buf[: len(padded)] = padded
@@ -465,6 +465,10 @@ def build_plan(before, firmware, wipe_nv=True):
             if end > FACTORY_START:
                 raise RuntimeError("Wipe range crosses 0x78000 factory boundary")
             buf[start:end] = b"\xff" * (end - start)
+    if preserve_rf_cal and (wipe_nv or before[0x77000] == 0xFF):
+        cal = before[0x7F000]
+        if 0x20 <= cal <= 0xCF:
+            buf[0x77000] = cal
     expected = bytes(buf)
     if expected[FACTORY_START:] != before[FACTORY_START:]:
         raise RuntimeError("Factory area (>= 0x78000) would be modified!")
@@ -480,14 +484,17 @@ def print_detection(det):
     v = det["variant"]
     if v in VARIANTS:
         fname, img_t, desc = VARIANTS[v]
-        print(f"  => Detected controller : {v.upper()} ({det['confidence']} confidence via {det['source']})")
-        print(f"  => Recommended binary  : {fname} (IMAGE_TYPE {img_t} - {desc})")
-        if det["confidence"] != "high":
-            print("  => NOTE: Heuristic guess only. Try ZBee213-Pro-JD79656.bin first; if screen stays blank after green LED blinks, try UC / SSD1680 with --force.")
+        if det["confidence"] == "high":
+            print(f"  => CONFIRMED controller : {v.upper()} (via {det['source']})")
+            print(f"  => Recommended binary   : {fname} (IMAGE_TYPE {img_t} - {desc})")
+        else:
+            print(f"  => PROBABLE controller  : {v.upper()} (heuristic via {det['source']} — NOT confirmed)")
+            print(f"  => Candidate binary     : {fname} (IMAGE_TYPE {img_t} - {desc})")
+            print("  => NOTE: Verify hardware PCB/display revision manually; heuristic matches are not guaranteed.")
     elif v == "incompatible_212x104":
-        print("  => DETECTED 212x104 PANEL (Stellar-MFN@)! NOT compatible with 250x122 ZBee213!")
+        print("  => CONFIRMED 212x104 PANEL (Stellar-MFN@)! NOT compatible with 250x122 ZBee213!")
     else:
-        print("  => Variant unknown from dump. Try ZBee213-Pro-JD79656.bin (0x8213) first, then UC / SSD1680.")
+        print("  => UNKNOWN controller from dump. Verify PCB revision manually before selecting binary.")
 
 
 def main():
@@ -499,6 +506,7 @@ def main():
     ap.add_argument("-t", "--tact", type=int, default=5000, help="SWire activation window in ms")
     ap.add_argument("--apply", action="store_true", help="Write firmware to flash (without --apply, backup & detect only)")
     ap.add_argument("--no-wipe-nv", action="store_true", help="Preserve custom image & Zigbee NV (for ZBee213 upgrades)")
+    ap.add_argument("--no-rf-cal", action="store_true", help="Do not copy 0x7F000 crystal cap byte to 0x77000")
     ap.add_argument("--allow-non-zbee", action="store_true", help="Allow restoring stock/non-ZBee213 binary <= 184 KiB")
     ap.add_argument("--force", action="store_true", help="Flash even if detected tag variant does not match binary")
     ap.add_argument("--no-relock", action="store_true", help="Do not restore SR1 0x2C block protection after write")
@@ -604,7 +612,11 @@ def main():
                 print("Note: Tag already runs ZBee213; clearing NV as requested (use --no-wipe-nv next time to keep Zigbee pairing).")
 
             wipe_nv = not args.no_wipe_nv
-            padded, expected, order = build_plan(before1, firmware, wipe_nv=wipe_nv)
+            _, expected, order = build_plan(
+                before1, firmware, wipe_nv=wipe_nv, preserve_rf_cal=not args.no_rf_cal
+            )
+            if wipe_nv and not args.no_rf_cal and expected[0x77000] != 0xFF:
+                print(f"Preserving crystal RF calibration byte: 0x{expected[0x77000]:02x} (0x7F000 -> 0x77000)")
             print(f"Write plan: {len(order)} sectors to update (wipe_nv={wipe_nv}, protected >= 0x{FACTORY_START:05x})")
 
             if order:
@@ -640,8 +652,13 @@ def main():
                     print(f"Verified OK! Full flash matches expected image (SHA-256={sha256_hex(after)})")
                 except BaseException as err:
                     print(f"ERROR during write/verify ({err}); rolling back touched sectors from before-1.bin...", flush=True)
-                    for off in sorted(set(touched) - {0}) + ([0] if 0 in touched else []):
+                    rb_order = sorted(set(touched) - {0}) + ([0] if 0 in touched else [])
+                    for off in rb_order:
                         flash.rewrite_sector(off, before1[off : off + SECTOR], flash.read_sector(off))
+                    for off in rb_order:
+                        if flash.read_sector(off) != before1[off : off + SECTOR]:
+                            raise RuntimeError(f"Rollback verification failed at 0x{off:05x}!")
+                    print("Rollback verified OK.")
                     raise
                 finally:
                     if flash.protection is not None:

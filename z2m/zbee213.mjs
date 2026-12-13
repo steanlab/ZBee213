@@ -113,7 +113,7 @@ function lzCompress2048(src) {
 }
 
 function resolveIconId(val) {
-    if (typeof val === 'number') return val;
+    if (typeof val === 'number') return Number.isInteger(val) ? val : -1;
     const clean = String(val).trim().toLowerCase().replace(/^mdi:/, '').replace(/-/g, '_');
     return ICONS.indexOf(clean);
 }
@@ -158,6 +158,24 @@ function encodeChartArray(arr) {
         }
         return String.fromCharCode(32 + Math.max(0, Math.min(92, scaled)));
     }).join('');
+}
+
+function parseChartInput(val, targetLayout) {
+    if (Array.isArray(val)) return val;
+    if (targetLayout === 'chart' && typeof val === 'string') {
+        const trimmed = val.trim();
+        if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+            try {
+                const parsed = JSON.parse(trimmed);
+                if (Array.isArray(parsed) && parsed.length > 0 && parsed.every((v) => typeof v === 'number' && Number.isFinite(v))) {
+                    return parsed;
+                }
+            } catch {
+                // Fall back to regular text if JSON parsing fails
+            }
+        }
+    }
+    return null;
 }
 
 function truncateUtf8(str, maxBytes) {
@@ -242,35 +260,15 @@ function zbee213PanelExtend() {
 
             const state = {};
             const writes = {};
+            const targetLayout = msg.layout ?? meta.state?.layout;
 
-            if (msg.custom_image !== undefined) {
-                const {payload, format, crc} = prepareCustomImage(msg.custom_image);
-                await entity.command(CLUSTER_NAME, 'imgBegin', {
-                    totalLen: payload.length,
-                    crc32: crc,
-                    format,
-                }, {disableDefaultResponse: false});
-
-                for (let off = 0; off < payload.length; off += IMG_CHUNK_BYTES) {
-                    const chunk = Array.from(payload.subarray(off, off + IMG_CHUNK_BYTES));
-                    await entity.command(CLUSTER_NAME, 'imgData', {
-                        offset: off,
-                        chunk,
-                    }, {disableDefaultResponse: false});
-                }
-
-                await entity.command(CLUSTER_NAME, 'imgEnd', {}, {disableDefaultResponse: false});
-                if (msg.layout === undefined && meta.state?.layout !== 'custom') {
-                    writes.layout = LAYOUTS.indexOf('custom');
-                    state.layout = 'custom';
-                }
-            }
+            /* 1. Validate and prepare ALL fields before touching the device */
+            const imgSpec = msg.custom_image !== undefined ? prepareCustomImage(msg.custom_image) : null;
 
             for (const k of ['line1', 'line2', 'line3', 'line4']) {
                 if (msg[k] === undefined) continue;
-                let s = (k === 'line4' && Array.isArray(msg[k]))
-                    ? encodeChartArray(msg[k])
-                    : encodeInlineIcon(msg[k]);
+                const chartArr = (k === 'line4') ? parseChartInput(msg[k], targetLayout) : null;
+                let s = chartArr ? encodeChartArray(chartArr) : encodeInlineIcon(msg[k]);
                 s = truncateUtf8(s, 120);
                 writes[k] = s;
                 state[k] = decodeInlineIcon(s);
@@ -294,7 +292,9 @@ function zbee213PanelExtend() {
             }
             if (msg.icon !== undefined) {
                 const id = resolveIconId(msg.icon);
-                if (id < 0 || id >= ICONS.length) throw new Error(`Invalid icon: ${msg.icon}`);
+                if (!Number.isInteger(id) || id < 0 || id >= ICONS.length) {
+                    throw new Error(`Invalid icon: ${msg.icon}`);
+                }
                 writes.icon = id;
                 state.icon = ICONS[id];
             }
@@ -311,11 +311,43 @@ function zbee213PanelExtend() {
                 state.rotation = ROTATIONS[idx];
             }
 
-            // Chunk attribute writes to stay safely below the 64-byte Zigbee APS frame limit
+            /* 2. Upload custom image with automatic imgAbort on failure */
+            if (imgSpec) {
+                const {payload, format, crc} = imgSpec;
+                try {
+                    await entity.command(CLUSTER_NAME, 'imgBegin', {
+                        totalLen: payload.length,
+                        crc32: crc,
+                        format,
+                    }, {disableDefaultResponse: false});
+
+                    for (let off = 0; off < payload.length; off += IMG_CHUNK_BYTES) {
+                        const chunk = Array.from(payload.subarray(off, off + IMG_CHUNK_BYTES));
+                        await entity.command(CLUSTER_NAME, 'imgData', {
+                            offset: off,
+                            chunk,
+                        }, {disableDefaultResponse: false});
+                    }
+
+                    await entity.command(CLUSTER_NAME, 'imgEnd', {}, {disableDefaultResponse: false});
+                } catch (err) {
+                    await entity.command(CLUSTER_NAME, 'imgAbort', {}, {disableDefaultResponse: true}).catch(() => {});
+                    throw err;
+                }
+
+                if (msg.layout === undefined) {
+                    writes.layout = LAYOUTS.indexOf('custom');
+                    state.layout = 'custom';
+                }
+            }
+
+            /* 3. Chunk attribute writes safely below Zigbee APS unfragmented MTU (4-byte CHAR_STR overhead) */
             let batch = {};
             let batchBytes = 0;
             for (const [attr, attrVal] of Object.entries(writes)) {
-                const sz = typeof attrVal === 'string' ? (3 + Buffer.byteLength(attrVal, 'utf8')) : 5;
+                const sz = typeof attrVal === 'string'
+                    ? (4 + Buffer.byteLength(attrVal, 'utf8'))
+                    : (attr === 'icon' ? 5 : 4);
                 if (batchBytes > 0 && batchBytes + sz > 58) {
                     await entity.write(CLUSTER_NAME, batch);
                     batch = {};
