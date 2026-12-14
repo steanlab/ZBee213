@@ -36,3 +36,4 @@ Volatile `FM11NT083V` IRQ wakeup triggers a green LED double-flash, opens a 30-s
 | [`docs/FLASHING.md`](docs/FLASHING.md) | RP2040-Zero wiring, mandatory backup, variant auto-detection, measured timings, and safe flashing |
 | [`docs/PROTOCOL.md`](docs/PROTOCOL.md) | Zigbee `0xFC00` cluster attributes, layouts, icons, and `custom_image` commands |
 | [`docs/RECOVERY.md`](docs/RECOVERY.md) | Flash lock (`SR1+SR2`), Deep Power-Down, and Raspberry Pi Pico unbricking |
+| [`hardware/pogo-jig/`](hardware/pogo-jig/README.md) | Optional solderless 3D-printed pogo-pin programming fixture (STL files + P75-E2 assembly guide) |
