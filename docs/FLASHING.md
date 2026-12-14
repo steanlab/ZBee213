@@ -27,6 +27,8 @@ Wired flashing and backup guide for **Hanshow Stellar Pro-213R-N-E4LW**, **Stell
 
 ## 2. Wiring (Mandatory Safety Rules)
 
+For a solderless alternative to soldering wires directly to the tag pads, see the 3D-printed pogo-pin fixture in [`hardware/pogo-jig/`](../hardware/pogo-jig/README.md).
+
 **Remove the coin-cell battery from the tag first** and disconnect USB while changing wires. Power the tag **only** from RP2040 `3V3` (never `5 V`).
 
 | RP2040-Zero Pin | Connection | Tag Pad |
