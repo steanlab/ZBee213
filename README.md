@@ -2,7 +2,7 @@
 
 Native **Zigbee 3.0** End Device firmware and complete hardware documentation for **2.13" (`250x122` BWR)** Hanshow Stellar electronic shelf labels built on the **`HS_EL5102_1M_62_04`** PCB (`TLSR8359F512ET32`), targeting **Stellar Pro-213R-N-E4LW** and **Stellar-M3N-E31HA** (`Stellar-M3N@`, note that on some batches the `"1M"` silkscreen characters are covered with black marker).
 
-Project pages: [[Hackaday.io](https://hackaday.io/project/207733-zbee213-zigbee-30-for-hanshow-stellar-213-esl)](<HACKADAY_URL>) | [Hackster.io](https://www.hackster.io/steanlab/zbee213-zigbee-3-0-firmware-for-2-13-e-ink-esls-54de19) | [Releases & OTA](https://github.com/steanlab/ZBee213/releases)
+Project pages: [Hackaday.io](https://hackaday.io/project/207733-zbee213-zigbee-30-for-hanshow-stellar-213-esl) | [Hackster.io](https://www.hackster.io/steanlab/zbee213-zigbee-3-0-firmware-for-2-13-e-ink-esls-54de19) | [Releases & OTA](https://github.com/steanlab/ZBee213/releases)
 
 <img width="3439" height="2058" alt="1A" src="https://github.com/user-attachments/assets/c7ab15c5-a3ca-4ac8-9ec9-714c83289499" />
 
