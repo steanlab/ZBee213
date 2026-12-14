@@ -217,6 +217,12 @@ def _has_u16_le(buf, val):
 
 def identify_firmware_variant(fw_bytes, fw_path=None):
     """Identify which ZBee213 target a compiled .bin belongs to."""
+    if b"ZBEE213_TARGET=JD79656" in fw_bytes:
+        return "jd79656", "binary marker (ZBEE213_TARGET=JD79656)"
+    if b"ZBEE213_TARGET=SSD1680" in fw_bytes:
+        return "ssd1680", "binary marker (ZBEE213_TARGET=SSD1680)"
+    if b"ZBEE213_TARGET=UC8151" in fw_bytes:
+        return "uc", "binary marker (ZBEE213_TARGET=UC8151)"
     if b"\x8b\x9c\x96\x0f" in fw_bytes:
         return "ssd1680", "binary rodata (SSD1680 booster 8B 9C 96 0F)"
     if b"ZBee213" in fw_bytes:

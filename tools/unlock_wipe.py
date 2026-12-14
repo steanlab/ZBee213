@@ -4,6 +4,7 @@ import time
 BOOT_SLOTS = (0x000000, 0x020000, 0x040000)
 SECTOR_SIZE = 4096
 FACTORY_START = 0x78000
+KNOWN_SR2_CMP_JEDEC = (b"\xeb\x60\x13", b"\x68\x10\x13", b"\x85\x60\x13", b"\xc8\x60\x13", b"\x5e\x60\x13", b"\x0b\x40\x13")
 
 
 def sws_encode(blk):
@@ -140,11 +141,13 @@ def try_unlock_and_wipe(baud):
         raise RuntimeError(f"Invalid JEDEC ID: {jedec}")
     print(f"[{baud}] Chip=026255 JEDEC={jedec.hex()}")
 
+    known_sr2_cmp = jedec in KNOWN_SR2_CMP_JEDEC
+    sr1_mask = 0xFC if known_sr2_cmp else 0x1C
     for cmd in (b"\x01\x00\x00", b"\x01\x00", b"\x31\x00"):
         sr1 = spi_rd_cmd(uart, b"\x05", 1)
         sr2 = spi_rd_cmd(uart, b"\x35", 1)
-        sr2_supported = sr2 is not None and sr2 != b"\xff"
-        if sr1 and (sr1[0] & 0x7C) == 0 and (not sr2_supported or (sr2[0] & 0x40) == 0):
+        sr2_supported = known_sr2_cmp or (sr2 is not None and sr2 != b"\xff")
+        if sr1 and (sr1[0] & sr1_mask) == 0 and (not sr2_supported or (sr2[0] & 0x40) == 0):
             break
         spi_wr_cmd(uart, b"\x06")
         spi_wr_cmd(uart, cmd)
@@ -153,8 +156,8 @@ def try_unlock_and_wipe(baud):
 
     sr1 = spi_rd_cmd(uart, b"\x05", 1)
     sr2 = spi_rd_cmd(uart, b"\x35", 1)
-    sr2_supported = sr2 is not None and sr2 != b"\xff"
-    if not sr1 or (sr1[0] & 0x7C) or (sr2_supported and (sr2[0] & 0x40)):
+    sr2_supported = known_sr2_cmp or (sr2 is not None and sr2 != b"\xff")
+    if not sr1 or (sr1[0] & sr1_mask) or (sr2_supported and (sr2[0] & 0x40)):
         raise RuntimeError(f"Protection bits still set: SR1={sr1}, SR2={sr2}")
 
     for addr in BOOT_SLOTS:
