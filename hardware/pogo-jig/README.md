@@ -21,6 +21,8 @@ This two-part 3D-printed fixture programs **Hanshow Stellar Pro-213R-N** and **S
 
 Print all files in **PETG** using a `0.4 mm` nozzle, `0.16 mm` layer height, 3 to 4 perimeters, 25 to 30 percent infill, and supports disabled. `zbee213_pogo_cap.stl` is already rotated upside down so the flat top face sits on the build plate without supports. For high-contrast lettering on the `ZBEE213` and `steanlab` markings, insert a filament color change after layer 2 (`0.32 mm`).
 
+https://github.com/user-attachments/assets/3a4db1b0-2247-421e-b15e-da1fabd34772
+
 Always print `zbee213_pogo_tray_test.stl` and `zbee213_pogo_calib.stl` first. Remove the plastic battery cradle holding both `CR2450` cells from the tag, then place the bare housing PCB-side up into the test tray with the antenna end (crossed-out `Pb` logo and `+` mark) pointing toward the chamfered corner key and the `HS_EL5102` silkscreen facing the finger notch. The housing must sit flat without rocking and the snap tabs must slide cleanly into both side recesses.
 
 ## Stage 2. Bottom-Up P75-E2 Pins and Marker Alignment Test
