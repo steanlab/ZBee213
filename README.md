@@ -37,3 +37,9 @@ Volatile `FM11NT083V` IRQ wakeup triggers a green LED double-flash, opens a 30-s
 | [`docs/PROTOCOL.md`](docs/PROTOCOL.md) | Zigbee `0xFC00` cluster attributes, layouts, icons, and `custom_image` commands |
 | [`docs/RECOVERY.md`](docs/RECOVERY.md) | Flash lock (`SR1+SR2`), Deep Power-Down, and Raspberry Pi Pico unbricking |
 | [`hardware/pogo-jig/`](hardware/pogo-jig/README.md) | Optional solderless 3D-printed pogo-pin programming fixture (STL files + P75-E2 assembly guide) |
+
+## Press & Media
+
+| Publication / Platform | Article / Page | Date |
+|---|---|---|
+| **Reddit Discussion (r/homeassistant)** | [Everyone bought cheap 2.13" Hanshow price tags and got blank screens, so I built them native Zigbee 3.0 firmware](https://www.reddit.com/r/homeassistant/comments/1yld09r/everyone_bought_cheap_213_hanshow_price_tags_and/) | Dec 2026 |
