@@ -1,5 +1,13 @@
 # ZBee213
 
+[![Release](https://img.shields.io/github/v/release/steanlab/ZBee213)](https://github.com/steanlab/ZBee213/releases)
+[![License](https://img.shields.io/github/license/steanlab/ZBee213)](LICENSE)
+![Zigbee](https://img.shields.io/badge/Zigbee-3.0-EB0443?logo=zigbee&logoColor=white)
+![Z2M](https://img.shields.io/badge/Zigbee2MQTT-supported-blue)
+![ZHA](https://img.shields.io/badge/Home%20Assistant-ZHA-18BCF2?logo=homeassistant&logoColor=white)
+![Tag](https://img.shields.io/badge/Hanshow-2.13%22%20250x122%20BWR-lightgrey)
+![SoC](https://img.shields.io/badge/SoC-Telink%20TLSR8359-orange)
+
 Native **Zigbee 3.0** End Device firmware and complete hardware documentation for **2.13" (`250x122` BWR)** Hanshow Stellar electronic shelf labels built on the **`HS_EL5102_1M_62_04`** PCB (`TLSR8359F512ET32`), targeting **Stellar Pro-213R-N-E4LW** and **Stellar-M3N-E31HA** (`Stellar-M3N@`, note that on some batches the `"1M"` silkscreen characters are covered with black marker).
 
 Project pages: [Hackaday.io](https://hackaday.io/project/207733-zbee213-zigbee-30-for-hanshow-stellar-213-esl) | [Hackster.io](https://www.hackster.io/steanlab/zbee213-zigbee-3-0-firmware-for-2-13-e-ink-esls-54de19) | [Releases & OTA](https://github.com/steanlab/ZBee213/releases)
