@@ -11,6 +11,7 @@ const CLUSTER_ID = 0xfc00;
 const IMG_MAX_BYTES = 12032;
 const IMG_CHUNK_BYTES = 44;
 const RAW_IMAGE_BYTES = 250 * 32; // 250 scanlines x 32 bytes (128px @ 2bpp)
+const RAW_IMAGE_BYTES_MFN = 212 * 26; // 212 scanlines x 26 bytes (104px @ 2bpp)
 
 const ACCENTS = ['normal', 'yellow', 'red'];
 const LED_COLORS = ['off', 'red', 'green', 'blue', 'yellow'];
@@ -46,12 +47,12 @@ function crc32(buf) {
     return (c ^ 0xffffffff) >>> 0;
 }
 
-function xorLines32(raw) {
+function xorLines(raw, lines, rowBytes) {
     const out = Buffer.alloc(raw.length);
-    const prev = Buffer.alloc(32);
-    for (let y = 0; y < 250; y++) {
-        const base = y * 32;
-        for (let i = 0; i < 32; i++) {
+    const prev = Buffer.alloc(rowBytes);
+    for (let y = 0; y < lines; y++) {
+        const base = y * rowBytes;
+        for (let i = 0; i < rowBytes; i++) {
             const v = raw[base + i];
             out[base + i] = v ^ prev[i];
             prev[i] = v;
@@ -204,10 +205,20 @@ function prepareCustomImage(spec) {
 
     let payload = rawData;
     if (!compressed) {
-        if (rawData.length !== RAW_IMAGE_BYTES) {
-            throw new Error(`Uncompressed custom_image must be ${RAW_IMAGE_BYTES} bytes, got ${rawData.length}`);
+        let lines;
+        let rowBytes;
+        if (rawData.length === RAW_IMAGE_BYTES) {
+            lines = 250;
+            rowBytes = 32;
+        } else if (rawData.length === RAW_IMAGE_BYTES_MFN) {
+            lines = 212;
+            rowBytes = 26;
+        } else {
+            throw new Error(
+                `Uncompressed custom_image must be ${RAW_IMAGE_BYTES} (250x122) or ${RAW_IMAGE_BYTES_MFN} (212x104) bytes, got ${rawData.length}`,
+            );
         }
-        payload = format === 1 ? lzCompress2048(rawData) : lzCompress2048(xorLines32(rawData));
+        payload = format === 1 ? lzCompress2048(rawData) : lzCompress2048(xorLines(rawData, lines, rowBytes));
         if (format !== 1) format = 2;
     }
 
@@ -410,7 +421,7 @@ export default {
     zigbeeModel: ['ZBee213'],
     model: 'ZBee213',
     vendor: 'steanlab',
-    description: 'Hanshow Stellar Pro-213R-N / M3N 2.13" (250x122 BWR) Zigbee e-paper tag',
+    description: 'Hanshow Stellar Pro-213R-N / M3N / MFN@ 2.13" (250x122 / 212x104 BWR) Zigbee e-paper tag',
     ota: true,
     extend: [
         m.deviceAddCustomCluster(CLUSTER_NAME, {
