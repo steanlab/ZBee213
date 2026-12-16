@@ -1,4 +1,4 @@
-"""ZHA quirk for ZBee213 (Hanshow Stellar Pro-213R-N / M3N 2.13" Zigbee e-paper tag)."""
+"""ZHA quirk for ZBee213 (Hanshow Stellar Pro-213R-N / M3N / MFN@ 2.13" Zigbee e-paper tag)."""
 
 import zigpy.types as t
 from zigpy.zcl import foundation
