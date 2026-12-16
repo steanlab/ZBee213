@@ -29,7 +29,7 @@ Sensor hero:
 {"layout": "sensor", "icon": "thermometer", "line1": "23.4°C", "line2": "Bedroom", "line3": "[humidity] 48%", "line4": "14:20"}
 ```
 
-Custom 250x122 image (generated with `tools/img_to_zbee213.py`):
+Custom 250x122 image (or 212x104 for `Stellar-MFN@` via `tools/img_to_zbee213.py --panel mfn`):
 ```json
 {"custom_image": {"data": "<base64>", "compressed": true, "format": 2}}
 ```
