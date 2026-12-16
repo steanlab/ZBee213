@@ -39,9 +39,10 @@ WIPE_RANGES = (
 )
 
 VARIANTS = {
-    "jd79656": ("ZBee213-Pro-JD79656.bin", "0x8213", "JD79656 BWR (PB7 enable, PA1 busy active-low)"),
-    "ssd1680": ("ZBee213-SSD1680.bin",     "0x8214", "SSD1680 BWR (PC5+PB7 enable, PA1 busy active-high)"),
-    "uc":      ("ZBee213-UC.bin",          "0x8215", "UC8151/UC8252 BWR (PC5 enable, PA1 busy active-low)"),
+    "jd79656": ("ZBee213-Pro-JD79656.bin", "0x8213", "JD79656 BWR 250x122 (PB7 enable, PA1 busy active-low)"),
+    "ssd1680": ("ZBee213-SSD1680.bin",     "0x8214", "SSD1680 BWR 250x122 (PC5+PB7 enable, PA1 busy active-high)"),
+    "uc":      ("ZBee213-UC.bin",          "0x8215", "UC8151/UC8252 BWR 250x122 (PC5 enable, PA1 busy active-low)"),
+    "mfn":     ("ZBee213-MFN-SSD1680.bin", "0x8216", "Stellar-MFN@ SSD1680 BWR 212x104 (PB7 enable, PA1 busy active-high)"),
 }
 
 
@@ -217,28 +218,40 @@ def _has_u16_le(buf, val):
 
 def identify_firmware_variant(fw_bytes, fw_path=None):
     """Identify which ZBee213 target a compiled .bin belongs to."""
+    if b"ZBEE213_TARGET=MFN_SSD1680" in fw_bytes:
+        return "mfn", "binary marker (ZBEE213_TARGET=MFN_SSD1680)"
     if b"ZBEE213_TARGET=JD79656" in fw_bytes:
         return "jd79656", "binary marker (ZBEE213_TARGET=JD79656)"
     if b"ZBEE213_TARGET=SSD1680" in fw_bytes:
         return "ssd1680", "binary marker (ZBEE213_TARGET=SSD1680)"
     if b"ZBEE213_TARGET=UC8151" in fw_bytes:
         return "uc", "binary marker (ZBEE213_TARGET=UC8151)"
+
     if b"\x8b\x9c\x96\x0f" in fw_bytes:
         return "ssd1680", "binary rodata (SSD1680 booster 8B 9C 96 0F)"
+
     if b"ZBee213" in fw_bytes:
-        imms = _tmovs_r0_set(fw_bytes)
-        if {0x4D, 0xF3, 0xAA, 0xA8}.issubset(imms):
-            return "jd79656", "binary opcodes (JD79656 4D/F3/AA/A8)"
-        if b"\x80\x00\xfa" in fw_bytes:
-            return "uc", "binary rodata (UC resolution 80 00 FA)"
+        has_mfn_rodata = (b"\xd3\x00\x00" in fw_bytes and b"\x00\x0c" in fw_bytes and b"\x00\x80" in fw_bytes)
+        for base in range(0, max(1, len(fw_bytes) - 0x180), 0x40):
+            imms = _tmovs_r0_set(fw_bytes[base : base + 0x180])
+            if has_mfn_rodata and {0xD3, 0x44, 0x45, 0x24, 0x26, 0x22}.issubset(imms):
+                return "mfn", "binary opcodes (MFN SSD1680 212x104)"
+            if {0x4D, 0xF3, 0xAA, 0xA8}.issubset(imms) or len(imms & {0x4D, 0xF3, 0xE3, 0xF8, 0xB3, 0xB4, 0xAA, 0xA8}) >= 5:
+                return "jd79656", "binary opcodes (JD79656 local window)"
+
     if fw_path is not None:
         nm = Path(fw_path).name.lower()
+        if "mfn" in nm:
+            return "mfn", "filename"
         if "jd79656" in nm:
             return "jd79656", "filename"
         if "ssd" in nm:
             return "ssd1680", "filename"
         if "uc" in nm:
             return "uc", "filename"
+
+    if b"ZBee213" in fw_bytes and b"\x80\x00\xfa" in fw_bytes:
+        return "uc", "binary rodata (UC resolution 80 00 FA)"
     return "unknown", "unrecognized"
 
 
@@ -248,66 +261,108 @@ def detect_tag_variant(before):
         raise RuntimeError(f"Expected {FLASH_SIZE} B dump, got {len(before)} B")
 
     notes = []
+    is_212x104 = False
+    is_250x122 = False
     if before[0x7A000:0x7A010] != b"\xff" * 16:
         ptype = before[0x7A025]
         h, w, code = struct.unpack_from("<HHH", before, 0x7A028)
         notes.append(f"0x7A000 config: type=0x{ptype:02x} {w}x{h} (code={code})")
         if (w, h) == (104, 212):
-            return dict(variant="incompatible_212x104", confidence="high", source="0x7A000", notes=notes, already_zbee=False)
+            is_212x104 = True
+        elif (w, h) == (122, 250):
+            is_250x122 = True
     if before[0x7E000:0x7E010] != b"\xff" * 16:
         w, h = struct.unpack_from("<HH", before, 0x7E012)
         notes.append(f"0x7E000 record: {w}x{h}")
         if (w, h) == (104, 212):
-            return dict(variant="incompatible_212x104", confidence="high", source="0x7E000", notes=notes, already_zbee=False)
+            is_212x104 = True
+        elif (w, h) == (122, 250):
+            is_250x122 = True
 
     if b"ZBee213" in before[:APP_LIMIT]:
         v, src = identify_firmware_variant(before[:APP_LIMIT])
         notes.append(f"Existing ZBee213 firmware detected ({src})")
-        return dict(variant=v, confidence="high", source="existing_zbee213", notes=notes, already_zbee=True)
+        return dict(
+            variant=v, confidence="high", source="existing_zbee213",
+            notes=notes, already_zbee=True, is_212x104=is_212x104, is_250x122=is_250x122,
+        )
 
     has_script_ptr = b"\x00\xf4\x03\x00" in before[0x0D000:0x2E000]
     plugin = before[0x3D000:0x3E000]
     plugin_active = plugin[:64] not in (b"\xff" * 64, b"\x00" * 64)
+    app = before[:0x40000]
+
+    if is_212x104:
+        imms = _tmovs_r0_set(plugin) if (has_script_ptr or plugin_active) else set()
+        uc_212 = (0x61 in imms and len(imms & {0x61, 0x68, 0xD4, 0x50, 0x10, 0x13, 0x12}) >= 5) or any(
+            p in app for p in (b"\x61\x68\x00\xd4", b"\x61\x68\x00\xd3")
+        )
+        jd_212 = len(imms & {0x4D, 0xF3, 0xE3, 0xF8, 0xB3, 0xB4, 0xAA, 0xA8}) >= 4
+        if uc_212 or jd_212:
+            notes.append("212x104 panel with non-SSD1680 controller signature (unsupported)")
+            return dict(
+                variant="incompatible_212x104", confidence="high", source="212x104_unsupported",
+                notes=notes, already_zbee=False, is_212x104=True, is_250x122=False,
+            )
+
+        ssd_212_imms = imms & {0x44, 0x45, 0x4E, 0x4F, 0x24, 0x26, 0x22, 0xD3, 0x1B, 0x21}
+        ssd_212_raw = any(p in app for p in (b"\x01\xd3\x00", b"\x44\x00\x0c", b"\x45\xd3\x00", b"\x21\x00\x80"))
+        if len(ssd_212_imms) >= 4 or ssd_212_raw:
+            notes.append(f"212x104 SSD1680 confirmed (plugin_hits={len(ssd_212_imms)}, raw={ssd_212_raw})")
+            return dict(
+                variant="mfn", confidence="high", source="0x7A000+SSD1680",
+                notes=notes, already_zbee=False, is_212x104=True, is_250x122=False,
+            )
+
+        notes.append("212x104 panel from 0x7A000/0x7E000 (assuming Stellar-MFN@ SSD1680)")
+        return dict(
+            variant="mfn", confidence="medium", source="0x7A000_212x104",
+            notes=notes, already_zbee=False, is_212x104=True, is_250x122=False,
+        )
+
     if has_script_ptr or plugin_active:
         imms = _tmovs_r0_set(plugin)
         jd_hits = imms & {0x4D, 0xF3, 0xE3, 0xF8, 0xB3, 0xB4, 0xAA, 0xA8, 0xE9, 0xB6}
+        jd_extra = imms & {0x31, 0x30, 0x40, 0x57, 0x97}
         ssd_hits = imms & {0x44, 0x45, 0x4E, 0x4F, 0x24, 0x26, 0x22, 0xF9}
         uc_hits = imms & {0x61, 0x80, 0xFA, 0x50, 0x77, 0x10, 0x13, 0x12}
         has_pb7 = _has_u16_le(plugin, 0x0180)
         has_pc5 = _has_u16_le(plugin, 0x0220)
         notes.append(
-            f"0x3D000 plugin: JD={len(jd_hits)}/10 SSD={len(ssd_hits)}/8 UC={len(uc_hits)}/8 PB7={has_pb7} PC5={has_pc5}"
+            f"0x3D000 plugin: JD={len(jd_hits)}/10(+{len(jd_extra)}) SSD={len(ssd_hits)}/8 UC={len(uc_hits)}/8 PB7={has_pb7} PC5={has_pc5}"
         )
         if len(jd_hits) >= 4:
-            return dict(variant="jd79656", confidence="high", source="0x3D000_plugin", notes=notes, already_zbee=False)
-        if len(ssd_hits) >= 5:
-            return dict(variant="ssd1680", confidence="high", source="0x3D000_plugin", notes=notes, already_zbee=False)
-        if len(uc_hits) >= 5:
-            return dict(variant="uc", confidence="high", source="0x3D000_plugin", notes=notes, already_zbee=False)
+            return dict(variant="jd79656", confidence="high", source="0x3D000_plugin", notes=notes, already_zbee=False, is_212x104=False, is_250x122=is_250x122)
+        if len(ssd_hits) >= 5 and len(jd_hits) <= 1:
+            return dict(variant="ssd1680", confidence="high", source="0x3D000_plugin", notes=notes, already_zbee=False, is_212x104=False, is_250x122=is_250x122)
+        if (0x61 in imms) and len(uc_hits) >= 5 and len(jd_hits) <= 1:
+            return dict(variant="uc", confidence="high", source="0x3D000_plugin", notes=notes, already_zbee=False, is_212x104=False, is_250x122=is_250x122)
+        if len(jd_hits) >= 2 and len(ssd_hits) <= 1 and (0x61 not in imms) and not has_pc5:
+            conf = "high" if (len(jd_extra) >= 2 or has_pb7) else "medium"
+            return dict(variant="jd79656", confidence=conf, source="0x3D000_plugin", notes=notes, already_zbee=False, is_212x104=False, is_250x122=is_250x122)
 
-    app = before[:0x40000]
     if any(p in app for p in (b"\x01\xf9\x00", b"\x44\x00\x0f", b"\x45\xf9\x00", b"\x8b\x9c\x96\x0f")):
         notes.append("Found SSD1680 250x122 raw command signature in 0x00000..0x3FFFF")
-        return dict(variant="ssd1680", confidence="high", source="raw_signature", notes=notes, already_zbee=False)
+        return dict(variant="ssd1680", confidence="high", source="raw_signature", notes=notes, already_zbee=False, is_212x104=False, is_250x122=is_250x122)
     if any(p in app for p in (b"\x61\x80\x00\xfa", b"\x61\x7a\x00\xfa")):
         notes.append("Found UC 250x122 raw resolution signature in 0x00000..0x3FFFF")
-        return dict(variant="uc", confidence="high", source="raw_signature", notes=notes, already_zbee=False)
+        return dict(variant="uc", confidence="high", source="raw_signature", notes=notes, already_zbee=False, is_212x104=False, is_250x122=is_250x122)
 
     for base in range(0, len(app) - 0x160, 0x40):
         win = app[base : base + 0x160]
         imms = _tmovs_r0_set(win)
         if len(imms & {0x4D, 0xF3, 0xAA, 0xA8, 0xB3, 0xB4}) >= 4:
             notes.append(f"Heuristic JD79656 opcode window at 0x{base:05x}")
-            return dict(variant="jd79656", confidence="medium", source="opcode_window", notes=notes, already_zbee=False)
+            return dict(variant="jd79656", confidence="medium", source="opcode_window", notes=notes, already_zbee=False, is_212x104=False, is_250x122=is_250x122)
         if len(imms & {0x44, 0x45, 0x4E, 0x4F, 0x24, 0x26, 0x22, 0xF9}) >= 6 and (imms & {0x24, 0x26}) and (imms & {0x44, 0x45}):
             notes.append(f"Heuristic SSD1680 opcode window at 0x{base:05x}")
-            return dict(variant="ssd1680", confidence="medium", source="opcode_window", notes=notes, already_zbee=False)
-        if len(imms & {0x61, 0x80, 0xFA, 0x50, 0x10, 0x13, 0x12}) >= 6:
+            return dict(variant="ssd1680", confidence="medium", source="opcode_window", notes=notes, already_zbee=False, is_212x104=False, is_250x122=is_250x122)
+        if (0x61 in imms) and len(imms & {0x61, 0x80, 0xFA, 0x50, 0x10, 0x13, 0x12}) >= 6:
             notes.append(f"Heuristic UC opcode window at 0x{base:05x}")
-            return dict(variant="uc", confidence="medium", source="opcode_window", notes=notes, already_zbee=False)
+            return dict(variant="uc", confidence="medium", source="opcode_window", notes=notes, already_zbee=False, is_212x104=False, is_250x122=is_250x122)
 
     notes.append("No decisive EPD signature found in dump")
-    return dict(variant="unknown", confidence="low", source="none", notes=notes, already_zbee=False)
+    return dict(variant="unknown", confidence="low", source="none", notes=notes, already_zbee=False, is_212x104=False, is_250x122=is_250x122)
 
 
 def find_sws_port_and_device(explicit_port=None, bridge_serial=None):
@@ -494,13 +549,39 @@ def print_detection(det):
             print(f"  => CONFIRMED controller : {v.upper()} (via {det['source']})")
             print(f"  => Recommended binary   : {fname} (IMAGE_TYPE {img_t} - {desc})")
         else:
-            print(f"  => PROBABLE controller  : {v.upper()} (heuristic via {det['source']} — NOT confirmed)")
+            print(f"  => PROBABLE controller  : {v.upper()} (heuristic via {det['source']} - NOT confirmed)")
             print(f"  => Candidate binary     : {fname} (IMAGE_TYPE {img_t} - {desc})")
             print("  => NOTE: Verify hardware PCB/display revision manually; heuristic matches are not guaranteed.")
     elif v == "incompatible_212x104":
-        print("  => CONFIRMED 212x104 PANEL (Stellar-MFN@)! NOT compatible with 250x122 ZBee213!")
+        print("  => UNSUPPORTED 212x104 CONTROLLER! Only SSD1680 Stellar-MFN@ (0x8216) 212x104 is supported.")
     else:
         print("  => UNKNOWN controller from dump. Verify PCB revision manually before selecting binary.")
+
+
+def check_variant_compatibility(det, fw_variant, fw_name, force=False):
+    if det["variant"] == "incompatible_212x104" and not force:
+        raise RuntimeError("Refusing to flash onto an unsupported 212x104 controller (pass --force to override)")
+    if det.get("is_212x104") and fw_variant in ("jd79656", "ssd1680", "uc") and not force:
+        raise RuntimeError(
+            f"PANEL SIZE MISMATCH: Tag is 212x104 (use ZBee213-MFN-SSD1680.bin), "
+            f"but you passed 250x122 binary {fw_name} ({fw_variant.upper()}). Pass --force to override."
+        )
+    if det.get("is_250x122") and fw_variant == "mfn" and not force:
+        raise RuntimeError(
+            f"PANEL SIZE MISMATCH: Tag is 250x122, but you passed 212x104 binary {fw_name} (MFN). Pass --force to override."
+        )
+    if det["variant"] in VARIANTS and fw_variant != "unknown" and fw_variant != det["variant"]:
+        rec_name = VARIANTS[det["variant"]][0]
+        if det["confidence"] == "high" and not force:
+            raise RuntimeError(
+                f"VARIANT MISMATCH: Tag detected as {det['variant'].upper()} (use {rec_name}), "
+                f"but you passed {fw_name} ({fw_variant.upper()}). Pass --force to override."
+            )
+        if det["confidence"] != "high":
+            print(
+                f"WARNING: Heuristic suggested {det['variant'].upper()} ({det['confidence']} confidence), "
+                f"proceeding with {fw_name} ({fw_variant.upper()})."
+            )
 
 
 def main():
@@ -531,8 +612,10 @@ def main():
             fw = validate_binary(args.firmware, args.allow_non_zbee)
             fv, fsrc = identify_firmware_variant(fw, args.firmware)
             print(f"Selected binary variant: {fv.upper()} ({fsrc})")
-            if det["variant"] in VARIANTS and fv != "unknown" and fv != det["variant"]:
-                print("MISMATCH: Selected binary does NOT match this dump!")
+            try:
+                check_variant_compatibility(det, fv, args.firmware.name, force=args.force)
+            except RuntimeError as err:
+                print(f"MISMATCH: {err}")
                 return 2
         return 0
 
@@ -594,21 +677,10 @@ def main():
                                 backup_sha256=sha256_hex(before1), detection=det), indent=2) + "\n"
             )
 
-            if det["variant"] == "incompatible_212x104" and not args.force:
-                raise RuntimeError("Refusing to flash 250x122 firmware onto a 212x104 panel!")
-
-            if args.apply and det["variant"] in VARIANTS and fw_variant != "unknown" and fw_variant != det["variant"]:
-                rec_name = VARIANTS[det["variant"]][0]
-                if det["confidence"] == "high" and not args.force:
-                    raise RuntimeError(
-                        f"VARIANT MISMATCH: Tag detected as {det['variant'].upper()} (use {rec_name}), "
-                        f"but you passed {args.firmware.name} ({fw_variant.upper()}). Pass --force to override."
-                    )
-                if det["confidence"] != "high":
-                    print(
-                        f"WARNING: Heuristic suggested {det['variant'].upper()} ({det['confidence']} confidence); "
-                        f"proceeding with {args.firmware.name} ({fw_variant.upper()})."
-                    )
+            if args.apply:
+                check_variant_compatibility(det, fw_variant, args.firmware.name, force=args.force)
+            elif det["variant"] == "incompatible_212x104" and not args.force:
+                print("NOTE: Detected 212x104 controller is not currently supported by ZBee213.")
 
             if not args.apply:
                 print("Backup-only mode complete (no flash writes performed). Re-run with --apply to flash.")
