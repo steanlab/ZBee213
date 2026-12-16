@@ -37,6 +37,52 @@ The display engine supports runtime `0 / 90 / 180 / 270` degree rotation, 32 nat
 
 Volatile `FM11NT083V` IRQ wakeup triggers a green LED double-flash, opens a 30-second Zigbee fast-poll window, and sends Zigbee `On/Off` `Toggle` (`0x0006`) on NFC tap. Refreshes below `2550 mV` (`PB3` VBAT) are skipped to protect coin cells, and Zigbee OTA updates are supported natively.
 
+## Home Assistant & Zigbee2MQTT Setup
+
+### Zigbee2MQTT
+
+Copy [`z2m/zbee213.mjs`](z2m/zbee213.mjs) into your Zigbee2MQTT `data/external_converters/` directory. Enable external JS converters in `configuration.yaml` (required on Zigbee2MQTT 2.11.0+), and optionally point OTA updates to the release index:
+
+```yaml
+advanced:
+  enable_external_js: true
+
+ota:
+  zigbee_ota_override_index_location: https://github.com/steanlab/ZBee213/releases/latest/download/ota_index.json
+```
+
+Restart Zigbee2MQTT, enable **Permit join**, and insert fresh 3.0 V CR2450 batteries. The green LED blinks twice within 1 s, and the screen shows `ZBee213 / Waiting...` within 15-25 s. Tap a smartphone via NFC at any time to wake Zigbee for 30 s and emit `action: toggle`.
+
+Example MQTT payload sent to `zigbee2mqtt/YOUR_TAG/set`:
+
+```json
+{
+  "layout": "dashboard",
+  "rotation": "0",
+  "accent": "red",
+  "line1": "[thermometer] Living|23.5°C",
+  "line2": "[humidity] RH|48%",
+  "line3": "[air] CO2|580ppm",
+  "line4": "[energy] Grid|1.4kW"
+}
+```
+
+### Home Assistant ZHA
+
+Copy [`zha/quirk_zbee213.py`](zha/quirk_zbee213.py) into your ZHA custom quirks directory (for example `/config/custom_zha_quirks/`) and enable quirks in Home Assistant's `configuration.yaml`:
+
+```yaml
+zha:
+  enable_quirks: true
+  custom_quirks_path: /config/custom_zha_quirks/
+```
+
+Restart Home Assistant and pair the tag via **Permit join**. Built-in layouts, icons, rotation, RGB LED alerts, diagnostics, and NFC `toggle` events work in ZHA. Compressed LZ4 `custom_image` streaming requires Zigbee2MQTT.
+
+### Home Assistant Blueprints
+
+Ready-to-import YAML blueprints for dashboards, sensor cards, alert banners, and NFC automations are in [`ha/`](ha/).
+
 ## Documentation
 
 | Document | Contents |
@@ -46,6 +92,9 @@ Volatile `FM11NT083V` IRQ wakeup triggers a green LED double-flash, opens a 30-s
 | [`docs/PROTOCOL.md`](docs/PROTOCOL.md) | Zigbee `0xFC00` cluster attributes, layouts, icons, and `custom_image` commands |
 | [`docs/RECOVERY.md`](docs/RECOVERY.md) | Flash lock (`SR1+SR2`), Deep Power-Down, and Raspberry Pi Pico unbricking |
 | [`hardware/pogo-jig/`](hardware/pogo-jig/README.md) | Optional solderless 3D-printed pogo-pin programming fixture (STL files + P75-E2 assembly guide) |
+| [`z2m/zbee213.mjs`](z2m/zbee213.mjs) | Zigbee2MQTT external converter (7 layouts, LZ4 `custom_image`, OTA, NFC) |
+| [`zha/quirk_zbee213.py`](zha/quirk_zbee213.py) | Home Assistant ZHA custom quirk (`0xFC00` display controls, diagnostics, NFC) |
+| [`ha/`](ha/) | Home Assistant YAML blueprints (dashboard, sensor, alert, NFC tap) |
 
 ## Press & Media
 
