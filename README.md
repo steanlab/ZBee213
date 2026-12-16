@@ -102,3 +102,7 @@ Ready-to-import YAML blueprints for dashboards, sensor cards, alert banners, and
 |---|---|---|
 | **Reddit Discussion (r/homeassistant)** | [Everyone bought cheap 2.13" Hanshow price tags and got blank screens, so I built them native Zigbee 3.0 firmware](https://www.reddit.com/r/homeassistant/comments/1yld09r/everyone_bought_cheap_213_hanshow_price_tags_and/) | Dec 2026 |
 | **Community Home Assistant** | [ZBee213: Using 2.13” Hanshow Stellar price tags directly over Zigbee 3.0 (Z2M, ZHA, NFC tap)](https://community.home-assistant.io/t/zbee213-using-2-13-hanshow-stellar-price-tags-directly-over-zigbee-3-0-z2m-zha-nfc-tap/1039811) | Dec 2026 |
+
+## License & Credits
+
+Released under the [MIT License](LICENSE). Built on top of the Telink Zigbee stack and `pvvx/ZigbeeTLc`.
