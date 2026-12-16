@@ -2,11 +2,11 @@
   {
     "fileName": "ZBee213-MFN-SSD1680-v0.5.0.zigbee",
     "fileVersion": 1426075649,
-    "fileSize": 182834,
+    "fileSize": 182386,
     "url": "https://github.com/steanlab/ZBee213/releases/download/v0.5.0/ZBee213-MFN-SSD1680-v0.5.0.zigbee",
     "imageType": 33302,
     "manufacturerCode": 4417,
-    "sha512": "0b5bae1ab0f4e99e592c66935a804209651d19d157b677b9b460a4a0d8c16a584dbbfa0d432aca395d8a2db707d517793c6674df83a4cc08914fba6167baa571",
+    "sha512": "01435e71ea6eccfe5bbba6919a7b68ff1b49c9585ce6184507ef6af3abc1c8d8b1acee08e081118be8e576fc18bfd48fc38836bdf9085f0d7d3dc408c152c522",
     "otaHeaderString": "ZigbeeTLc OTA",
     "modelId": "ZBee213",
     "manufacturerName": [

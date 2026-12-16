@@ -42,7 +42,7 @@ VARIANTS = {
     "jd79656": ("ZBee213-Pro-JD79656.bin", "0x8213", "JD79656 BWR 250x122 (PB7 enable, PA1 busy active-low)"),
     "ssd1680": ("ZBee213-SSD1680.bin",     "0x8214", "SSD1680 BWR 250x122 (PC5+PB7 enable, PA1 busy active-high)"),
     "uc":      ("ZBee213-UC.bin",          "0x8215", "UC8151/UC8252 BWR 250x122 (PC5 enable, PA1 busy active-low)"),
-    "mfn":     ("ZBee213-MFN-SSD1680.bin", "0x8216", "Stellar-MFN@ SSD1680 BWR 212x104 (PB7 enable, PA1 busy active-high)"),
+    "mfn":     ("ZBee213-MFN-SSD1680.bin", "0x8216", "Stellar-MFN@ SSD1680 B/W 212x104 (PB7 enable, PA1 busy active-high)"),
 }
 
 
