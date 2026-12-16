@@ -11,6 +11,7 @@ Display layouts, icons, QR/chart rendering, custom images, LED alerts, and panel
 | `ZBee213-Pro-JD79656` | `0x8213` | Hanshow Stellar Pro-213R-N-E4LW (`JD79656`, `PB7=0` enable, `PA1` active-low busy) |
 | `ZBee213-SSD1680` | `0x8214` | Hanshow Stellar-M3N / MN@ (`SSD1680`, `PC5+PB7` enable, `PA1` active-high busy) |
 | `ZBee213-UC` | `0x8215` | Hanshow Stellar 2.13" `UC` revisions (`UC8151`/`UC8252`, `PC5` enable, `PA1` active-low busy) |
+| `ZBee213-MFN-SSD1680` | `0x8216` | Hanshow Stellar-MFN@-E31A (`HS_EL5102_1FM_60_00`, `SSD1680` `212x104`, `PB7=0` enable, `PA1` active-high busy) |
 
 ## Cluster `0xFC00` Attributes
 
@@ -38,7 +39,7 @@ Display layouts, icons, QR/chart rendering, custom images, LED alerts, and panel
 - `0x12` (`CMD_IMG_END`): Verifies CRC-32/ISO-HDLC and dry-runs `lz_check(250 lines x 32 bytes)`, commits header at `0x2E000`, and triggers refresh if `layout == 5`.
 - `0x13` (`CMD_IMG_ABORT`): Cancels active upload.
 
-Uncompressed frame geometry is `250` physical scanlines × `32` bytes/scanline (`8,000` bytes, `2 bpp` MSB-first: `0=Black`, `1=White`, `2/3=Red`, active pixels `0..121` with `6` trailing pad bits).
+Uncompressed frame geometry is `250` physical scanlines x `32` bytes/scanline (`8,000` bytes, active pixels `0..121` with `6` trailing pad bits) on `250x122` tags, or `212` physical scanlines x `26` bytes/scanline (`5,512` bytes, `104` active pixels exact) on `Stellar-MFN@` (`0x8216`), both `2 bpp` MSB-first (`0=Black`, `1=White`, `2/3=Red`).
 
 ## Built-in Icons (`0x0009` and Inline `[icon]` Prefix)
 
