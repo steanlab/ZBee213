@@ -8,7 +8,7 @@
 ![Tag](https://img.shields.io/badge/Hanshow-2.13%22%20250x122%20BWR-lightgrey)
 ![SoC](https://img.shields.io/badge/SoC-Telink%20TLSR8359-orange)
 
-Native **Zigbee 3.0** End Device firmware and complete hardware documentation for **2.13" (`250x122` BWR)** Hanshow Stellar electronic shelf labels built on the **`HS_EL5102_1M_62_04`** PCB (`TLSR8359F512ET32`), targeting **Stellar Pro-213R-N-E4LW** and **Stellar-M3N-E31HA** (`Stellar-M3N@`, note that on some batches the `"1M"` silkscreen characters are covered with black marker).
+Native **Zigbee 3.0** End Device firmware and complete hardware documentation for **2.13" (`250x122` and `212x104` BWR)** Hanshow Stellar electronic shelf labels built on the **`HS_EL5102_1M_62_04`** and **`HS_EL5102_1FM_60_00`** PCBs (`TLSR8359`), targeting **Stellar Pro-213R-N-E4LW**, **Stellar-M3N-E31HA** (`Stellar-M3N@`, note that on some batches the `"1M"` silkscreen characters are covered with black marker), and **Stellar-MFN@-E31A**.
 
 Project pages: [Hackaday.io](https://hackaday.io/project/207733-zbee213-zigbee-30-for-hanshow-stellar-213-esl) | [Hackster.io](https://www.hackster.io/steanlab/zbee213-zigbee-3-0-firmware-for-2-13-e-ink-esls-54de19) | [Releases & OTA](https://github.com/steanlab/ZBee213/releases)
 
@@ -25,10 +25,11 @@ Surplus 2.13-inch electronic shelf labels from Hanshow (such as Stellar Pro-213R
 | **`ZBee213-Pro-JD79656`** | `0x8213` | Fitipower `JD79656` controller, `PB7` active-low enable, `PA1` active-low `BUSY` (`Stellar Pro-213R-N` and `Stellar-M3N@` batches) |
 | **`ZBee213-SSD1680`** | `0x8214` | `SSD1680` controller, `PC5`+`PB7` enable, `PA1` active-high `BUSY` |
 | **`ZBee213-UC`** | `0x8215` | `UC8151`/`UC8252` controller, `PC5` enable, `PA1` active-low `BUSY` |
+| **`ZBee213-MFN-SSD1680`** | `0x8216` | `Stellar-MFN@-E31A` (`HS_EL5102_1FM_60_00`), `SSD1680` `212x104`, `PB7` active-low enable, `PA1` active-high `BUSY` |
 
 ## Key Capabilities
 
-`tools/flash_zbee213.py` captures a mandatory dual-verified `512 KiB` factory backup before flashing, inspects the dump to detect the display controller variant, and aborts automatically on incompatible `212x104` (`MFN@`) labels.
+`tools/flash_zbee213.py` captures a mandatory dual-verified `512 KiB` factory backup before flashing, inspects the dump to detect the display controller and panel size (`250x122` vs `212x104` `MFN@`), and blocks mismatched firmware variants.
 
 Custom ZCL cluster `0xFC00` provides seven built-in layouts: `classic`, `sensor`, `alert`, `qr` (Versions 1 to 5 EC-L generated on-device), `chart` (up to 44 bars), `dashboard` (1 to 4 adaptive tiles with `Key|Value` alignment and inline `[icon]` tags), and `custom` (`250x122` BWR bitmaps streamed over Zigbee into `0x2E000..0x30FFF` via LZ4/XOR).
 
