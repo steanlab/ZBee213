@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Converts any PNG/JPG or generates a 3-color BWR calibration card for ZBee213 (250x122)."""
+"""Converts any PNG/JPG or generates a 3-color BWR calibration card for ZBee213 (250x122 or 212x104)."""
 import argparse
 import base64
 import json
@@ -12,20 +12,26 @@ PALETTE = (
 )
 IDX_MAP = (0, 1, 3)
 
+PANEL_SPECS = {
+    "213": (250, 122, 32),  # 250 scanlines x 32 bytes (128px @ 2bpp, bits 122..127 pad)
+    "mfn": (212, 104, 26),  # 212 scanlines x 26 bytes (104px @ 2bpp, exact)
+}
+
 RESAMPLE_LANCZOS = getattr(getattr(Image, "Resampling", Image), "LANCZOS")
 DITHER_FS = getattr(getattr(Image, "Dither", Image), "FLOYDSTEINBERG")
 
 
-def make_test_card():
-    im = Image.new("RGB", (250, 122), (255, 255, 255))
+def make_test_card(long_px=250, short_px=122):
+    im = Image.new("RGB", (long_px, short_px), (255, 255, 255))
     d = ImageDraw.Draw(im)
+    bar_w = (long_px - 16) // 3
     for i, col in enumerate(PALETTE):
-        x0 = i * 80 + 5
-        d.rectangle([x0, 14, x0 + 76, 107], fill=col)
-    d.rectangle([0, 0, 249, 121], outline=(0, 0, 0), width=3)
+        x0 = i * (bar_w + 3) + 5
+        d.rectangle([x0, 14, x0 + bar_w - 2, short_px - 15], fill=col)
+    d.rectangle([0, 0, long_px - 1, short_px - 1], outline=(0, 0, 0), width=3)
     # Corner orientation markers: red top-left, black bottom-right
     d.rectangle([5, 5, 21, 21], fill=(210, 0, 0))
-    d.rectangle([228, 100, 244, 116], fill=(0, 0, 0))
+    d.rectangle([long_px - 22, short_px - 22, long_px - 6, short_px - 6], fill=(0, 0, 0))
     return im
 
 
@@ -38,29 +44,29 @@ def quantize_bwr(im, w, h):
     return [IDX_MAP[v] for v in q.getdata()]
 
 
-def pack_scanlines(px_list, rot):
-    out = bytearray(250 * 32)  # 250 scanlines x 32 bytes (128px @ 2bpp, bits 122..127 pad)
-    for scan_y in range(250):
-        base = scan_y * 32
-        for px in range(122):
+def pack_scanlines(px_list, rot, long_px=250, short_px=122, row_b=32):
+    out = bytearray(long_px * row_b)
+    for scan_y in range(long_px):
+        base = scan_y * row_b
+        for px in range(short_px):
             if rot == 1:
-                c = px_list[scan_y * 122 + px]
+                c = px_list[scan_y * short_px + px]
             elif rot == 3:
-                c = px_list[(249 - scan_y) * 122 + (121 - px)]
+                c = px_list[(long_px - 1 - scan_y) * short_px + (short_px - 1 - px)]
             elif rot == 2:
-                c = px_list[px * 250 + (249 - scan_y)]
+                c = px_list[px * long_px + (long_px - 1 - scan_y)]
             else:
-                c = px_list[(121 - px) * 250 + scan_y]
+                c = px_list[(short_px - 1 - px) * long_px + scan_y]
             out[base + (px >> 2)] |= (c & 3) << (6 - 2 * (px & 3))
     return bytes(out)
 
 
-def xor_lines(raw):
+def xor_lines(raw, lines=250, row_b=32):
     out = bytearray(len(raw))
-    prev = bytearray(32)
-    for y in range(250):
-        b = y * 32
-        for i in range(32):
+    prev = bytearray(row_b)
+    for y in range(lines):
+        b = y * row_b
+        for i in range(row_b):
             v = raw[b + i]
             out[b + i] = v ^ prev[i]
             prev[i] = v
@@ -118,21 +124,23 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("image", nargs="?", help="Input PNG/JPG")
     ap.add_argument("--test", action="store_true", help="Generate 3-color BWR calibration card")
+    ap.add_argument("--panel", choices=tuple(PANEL_SPECS.keys()), default="213", help="Target panel geometry (213=250x122, mfn=212x104)")
     ap.add_argument("--rot", type=int, choices=(0, 90, 180, 270), default=0)
     args = ap.parse_args()
 
     if not args.test and not args.image:
         ap.error("Pass an image path or --test")
 
+    long_px, short_px, row_b = PANEL_SPECS[args.panel]
     rot_idx = {0: 0, 90: 1, 180: 2, 270: 3}[args.rot]
-    w, h = (122, 250) if rot_idx in (1, 3) else (250, 122)
-    im = make_test_card() if args.test else Image.open(args.image)
+    w, h = (short_px, long_px) if rot_idx in (1, 3) else (long_px, short_px)
+    im = make_test_card(long_px, short_px) if args.test else Image.open(args.image)
     px = quantize_bwr(im, w, h)
-    comp = lz_compress(xor_lines(pack_scanlines(px, rot_idx)))
+    comp = lz_compress(xor_lines(pack_scanlines(px, rot_idx, long_px, short_px, row_b), long_px, row_b))
     if len(comp) > 12032:
         raise ValueError(f"Too complex ({len(comp)} B > 12032 B)")
     payload = {"custom_image": {"data": base64.b64encode(comp).decode(), "compressed": True, "format": 2}}
-    print(f"# Compressed size: {len(comp)} / 12032 bytes")
+    print(f"# Compressed size: {len(comp)} / 12032 bytes ({args.panel}: {w}x{h})")
     print(json.dumps(payload))
 
 
