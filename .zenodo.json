@@ -1,0 +1,67 @@
+{
+  "title": "ZBee213: Native Zigbee 3.0 Firmware and Hardware Documentation for 2.13\" Hanshow Stellar E-Paper ESLs",
+  "upload_type": "software",
+  "license": "mit",
+  "access_right": "open",
+  "language": "eng",
+  "description": "<p>Open-source native Zigbee 3.0 Sleepy End Device firmware, reverse-engineering hardware documentation, and ecosystem integrations for 2.13-inch Hanshow Stellar electronic shelf labels (Stellar Pro-213R-N/213QN, Stellar-M3N@/MN@, and 212x104 B/W Stellar-MFN@ boards based on Telink TLSR8359).</p><p>Covers Fitipower JD79656 (with active-low PB7 power rail control), SSD1680, and UC8151/UC8252 display controllers, alongside an RP2040 backup/auto-detect flasher (<code>tools/flash_zbee213.py</code>) with 16-bit SPI flash unlock and calibration preservation, Zigbee2MQTT external converter (<code>z2m/zbee213.mjs</code>), Home Assistant ZHA quirk (<code>zha/quirk_zbee213.py</code>) and YAML blueprints (<code>ha/</code>), LZ4 image tooling (<code>tools/img_to_zbee213.py</code>), and 3D-printable solderless pogo-pin jig STLs.</p>",
+  "creators": [
+    {
+      "name": "Besarab, Siarhei",
+      "affiliation": "Independent Researcher / LAB-66",
+      "orcid": "0000-0002-7474-9044"
+    }
+  ],
+  "keywords": [
+    "open-hardware",
+    "zigbee",
+    "zigbee-3-0",
+    "zigbee2mqtt",
+    "home-assistant",
+    "zha",
+    "e-paper",
+    "electronic-shelf-label",
+    "hanshow",
+    "tlsr8359",
+    "jd79656",
+    "ssd1680",
+    "uc8151",
+    "rp2040",
+    "nfc",
+    "firmware",
+    "reverse-engineering"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://hackaday.io/project/207733-zbee213-zigbee-30-for-hanshow-stellar-213-esl",
+      "relation": "isDocumentedBy",
+      "scheme": "url",
+      "resource_type": "publication-softwaredocumentation"
+    },
+    {
+      "identifier": "https://www.hackster.io/steanlab/zbee213-zigbee-3-0-firmware-for-2-13-e-ink-esls-54de19",
+      "relation": "isDocumentedBy",
+      "scheme": "url",
+      "resource_type": "publication-softwaredocumentation"
+    },
+    {
+      "identifier": "https://github.com/pvvx/ZigbeeTLc",
+      "relation": "isDerivedFrom",
+      "scheme": "url",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "https://github.com/steanlab/ZBee154",
+      "relation": "references",
+      "scheme": "url",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "https://github.com/steanlab/ZBEE437",
+      "relation": "references",
+      "scheme": "url",
+      "resource_type": "software"
+    }
+  ],
+  "notes": "Built on pvvx/ZigbeeTLc. Repository includes firmware sources, Zigbee2MQTT converter, ZHA quirk, Home Assistant blueprints, RP2040 SWire flasher scripts, hardware documentation, and 3D-printable pogo-pin jig STLs. Note: prebuilt .bin/.zigbee binaries are distributed via GitHub Releases."
+}
