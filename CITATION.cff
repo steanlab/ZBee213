@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use ZBee213 firmware, tools, or hardware docs, please cite it as below."
+title: "ZBee213"
+version: 0.5.0
+date-released: 2026-12-15
+license: MIT
+repository-code: "https://github.com/steanlab/ZBee213"
+url: "https://hackaday.io/project/207733-zbee213-zigbee-30-for-hanshow-stellar-213-esl"
+authors:
+  - family-names: Besarab
+    given-names: Siarhei
+    orcid: "https://orcid.org/0000-0002-7474-9044"
