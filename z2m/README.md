@@ -17,7 +17,7 @@
 
 ## Examples (`zigbee2mqtt/<friendly_name>/set`)
 
-Dashboard with 4 tiles and inline icons (use `"accent": "yellow"` for native yellow on Polaris Pro 230SN `0x8217` or `"red"` on BWR):
+Dashboard with 4 tiles and inline icons (use `"accent": "yellow"` for native yellow on Polaris Pro 230SQ-N `0x8217` or `"red"` on BWR):
 
 ```json
 {"layout": "dashboard", "rotation": "0", "line1": "[thermometer] Living|23.5°C", "line2": "[humidity] RH|48%", "line3": "[air] CO2|580ppm", "line4": "[energy] Grid|1.4kW", "accent": "red"}
@@ -29,7 +29,7 @@ Sensor hero:
 {"layout": "sensor", "icon": "thermometer", "line1": "23.4°C", "line2": "Bedroom", "line3": "[humidity] 48%", "line4": "14:20"}
 ```
 
-Custom image (`250x122` BWR by default, `212x104` for Stellar-MFN@ via `tools/img_to_zbee213.py --panel mfn`, or `250x122` 4-color BWRY for Polaris Pro 230SN via `tools/img_to_zbee213.py --panel polaris`):
+Custom image (250x122 BWR by default, 212x104 for Stellar-MFN@ via `tools/img_to_zbee213.py --panel mfn`, or 250x122 4-color BWRY for Polaris Pro 230SQ-N via `tools/img_to_zbee213.py --panel polaris`):
 
 ```json
 {"custom_image": {"data": "<base64>", "compressed": true, "format": 2}}
