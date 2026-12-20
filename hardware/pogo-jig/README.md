@@ -1,6 +1,6 @@
 # Solderless Pogo-Pin Programming Jig (ZBee213)
 
-This two-part 3D-printed fixture programs **Hanshow Stellar Pro-213R-N** and **Stellar-M3N@** (`HS_EL5102_1M_62_04` board) electronic shelf labels without soldering to the tag. The tag rests PCB-side up inside the tray, while a snap-over cap presses five spring-loaded `P75-E2` pogo pins onto the `2x4` pad header and wires them to an onboard **Waveshare RP2040-Zero**. You can also inspect the parts in interactive 3D in the Custom parts and enclosures section on `<HACKSTER_URL>` or watch the print simulation timelapse on Vimeo (`<VIMEO_URL>`).
+This two-part 3D-printed fixture programs Hanshow Stellar Pro-213R-N, Stellar-M3N@ (HS_EL5102_1M_62_04), and Stellar-MFN@-E31A (HS_EL5102_1FM_60_00) electronic shelf labels without soldering to the tag. Polaris Pro 230SN (HSEL3_02_30M_35) uses a different pad layout and does not fit this jig, so wire its `RST`, `SWS`, `VCC`, and `GND` pads as described in [`docs/FLASHING.md`](../../docs/FLASHING.md). The tag rests PCB-side up inside the tray, while a snap-over cap presses five spring-loaded `P75-E2` pogo pins onto the `2x4` pad header and wires them to an onboard **Waveshare RP2040-Zero**. You can also inspect the parts in interactive 3D in the Custom parts and enclosures section on `<HACKSTER_URL>` or watch the print simulation timelapse on Vimeo (`<VIMEO_URL>`).
 
 ## Files and Required Hardware
 
