@@ -1,14 +1,16 @@
-# Hardware Architecture and Low-Level Protocol: Hanshow Stellar 2.13" & Polaris Pro 230SN
+# Hardware Architecture and Low-Level Protocol: Hanshow Stellar 2.13" & Polaris Pro 230SQ-N
 
-This document covers the hardware and display protocol for Hanshow Stellar Pro-213R-N-E4LW, Stellar-M3N-E31HA (HS_EL5102_1M_62_04, 250x122 BWR), Stellar-MFN@-E31A (HS_EL5102_1FM_60_00, 212x104 B/W freezer), and Polaris Pro 230SN (HSEL3_02_30M_35, 250x122 4-color BWRY) electronic shelf labels. Every address, bit mask, peripheral register, table layout, and display command sequence was extracted by disassembling 512 KiB factory flash dumps with `tc32-elf-objdump`.
+This document describes the hardware architecture, pinouts, flash memory map, and display controller protocols for Hanshow Stellar Pro-213R-N-E4LW, Stellar-M3N-E31HA (HS_EL5102_1M_62_04, 250x122 BWR), Stellar-MFN@-E31A (HS_EL5102_1FM_60_00, 212x104 B/W freezer), and Polaris Pro 230SQ-N (HSEL3_02_30M_35, 250x122 4-color BWRY) electronic shelf labels.
 
-Public Hanshow FCC declarations confirm that Stellar Pro-213R-N, Stellar-M3N@, and Stellar-MN@ share the HS_EL5102_1M_62_04 PCB schematic. Hardware testing confirms that Fitipower JD79656 (`PB7=0` power switch, `PA1` active-low busy) ships on both Stellar-M3N@ and Stellar Pro-213R-N units, while other 250x122 batches use SSD1680 or UC8151/UC8252 with `PC5` display power switching. Stellar-MFN@-E31A combines a 212x104 SSD1680 B/W freezer panel (`PA1` active-high busy) with `PB7=0` active-low power switching, and Polaris Pro 230SN uses `pinout_mode=1` with a 4-color JD79667 BWRY panel, `PB0` VBAT sensing, and no display power-enable GPIO.
+Public Hanshow FCC filings confirm that Stellar Pro-213R-N, Stellar-M3N@, and Stellar-MN@ share the HS_EL5102_1M_62_04 PCB schematic. Hardware testing confirms that Fitipower JD79656 (`PB7=0` power switch, `PA1` active-low busy) ships on both Stellar-M3N@ and Stellar Pro-213R-N units, while other 250x122 batches use SSD1680 or UC8151/UC8252 with `PC5` display power switching. Stellar-MFN@-E31A combines a 212x104 SSD1680 B/W freezer panel (`PA1` active-high busy) with `PB7=0` active-low power switching, and Polaris Pro 230SQ-N uses `pinout_mode=1` with a 4-color JD79667 BWRY panel, `PB0` VBAT sensing, and no display power-enable GPIO.
 
 ---
 
-## 1. SoC, Memory Architecture, and Telink MMIO Map
+## 1. SoC, Memory Architecture, and Physical Pad Layout
 
-All supported boards use a Telink TLSR8359 SoC (TLSR8258 family, TC32 core, 24 MHz external crystal, 512 KiB internal SPI flash). On Polaris Pro 230SN, this SoC sits inside the HS9118 multi-die SiP alongside a 512 KiB SPI flash die (`0xEB6013`) and a Shanghai Fudan NFC die. Out of hardware reset before crystal initialization, the MCU executes from its uncalibrated internal RC oscillator (observed via SWire at ~16.1-21.7 MHz). Total SRAM is 64 KiB (`0x840000..0x84FFFF`), of which only the lower 32 KiB (`0x840000..0x847FFF`) is retained across deep sleep (`DEEPSLEEP_MODE_RET_SRAM_LOW32K`).
+All supported boards use a Telink TLSR8359 SoC (TLSR8258 family, TC32 core, 24 MHz external crystal, 512 KiB internal SPI flash). On Polaris Pro 230SQ-N (HSEL3_02_30M_35), this SoC sits inside the HS9118 multi-die SiP alongside a 512 KiB SPI flash die (`0xEB6013`) and an integrated Shanghai Fudan NFC die, powered by two CR2450 cells in parallel. Out of hardware reset before crystal initialization, the MCU runs from its uncalibrated internal RC oscillator (~16.1-21.7 MHz). Total SRAM is 64 KiB (`0x840000..0x84FFFF`), of which only the lower 32 KiB (`0x840000..0x847FFF`) is retained across deep sleep (`DEEPSLEEP_MODE_RET_SRAM_LOW32K`).
+
+On Polaris Pro 230SQ-N, the bottom-right programming cluster exposes four gold pads labeled `RST`, `TXD`, `RXD`, and `SWS` (`SWS` sits directly above `RXD`). `VCC` and `GND` are not part of that 4-pad group and connect separately at the battery terminals or labeled `VCC`/`GND` test points near the booster section.
 
 Telink GPIO MMIO registers occupy 8 bytes per port starting at `0x00800580`. Firmware encodes GPIO pin identifiers as 16-bit constants `(port << 8) | bit_mask`, where `0x00xx` selects `PA`, `0x01xx` selects `PB`, `0x02xx` selects `PC`, and `0x03xx` selects `PD`. The output-enable register (`OEN`, offset `+2`) is active-low: clearing a bit (`0`) enables output drive, while setting a bit (`1`) places the pin in high-impedance input mode.
 
@@ -23,43 +25,22 @@ Telink GPIO MMIO registers occupy 8 bytes per port starting at `0x00800580`. Fir
 
 ## 2. 512 KiB SPI Flash Layout and Factory Data
 
-Display waveforms live inside the display controller OTP, while device identity, panel geometry, serial strings, and crystal calibration reside above `0x78000`.
+Display waveforms live inside the display controller OTP, while board identity, panel geometry, serial strings, and RF crystal calibration reside above `0x78000` and are strictly read-only in ZBee213.
 
-### 2.1. Stellar 2.13" (HS_EL5102_1M_62_04 / HS_EL5102_1FM_60_00)
-
-On Stellar 2.13" tags, sector `0x7E000` is erased (`0xFF`) and panel metadata lives in `0x7A000`.
-
-| Address Range | Occupancy | Verified Contents |
-| :--- | :--- | :--- |
-| `0x00000..0x0AB6B` | 43,884 B | Primary bootloader with `KNLT` magic at `+0x08` |
-| `0x0C000..0x0CFFF` | 1,424 B | Boot and system metadata |
-| `0x0D000..0x2DFFF` | 132 KiB | Main Hanshow firmware with `KNLT` header at `0x0D000` |
-| `0x2E000..0x3CFFF` | 60 KiB (`0x00`) | Zero-filled empty image buffer area |
-| `0x3D000..0x3DFFF` | 3,949 B | Loadable EPD driver plugin for JD79656 or Stellar-MFN@ SSD1680 |
-| `0x3F000..0x3FFFF` | Script & vtable | EPD driver script and 24-entry vtable (`0x3F400..0x3F620`) |
-| `0x6E000..0x77FFF` | Erased (`0xFF`) | Safe area for ZBee213 NV2, reset counter, and Zigbee MAC/F_Cfg |
-| `0x78000..0x79FFF` | Erased (`0xFF`) | Reserved upper boundary |
-| `0x7A000..0x7AFFF` | 3,275 B | Factory device and panel record (`type=0x03`/`0x04` for 250x122, `type=0x02` for 212x104) |
-| `0x7B000..0x7BFFF` | 128 B | Factory configuration block |
-| `0x7D000..0x7DFFF` | 232 B | Tag barcode and serial data |
-| `0x7E000..0x7EFFF` | Erased (`0xFF`) | Unused on Stellar 2.13" |
-| `0x7F000..0x7FFFF` | 1 B | RF crystal load capacitor calibration byte (`0x50` on Pro-213R-N, `0x54` on MFN@-E31A) |
-
-### 2.2. Polaris Pro 230SN (HSEL3_02_30M_35)
-
-On Polaris Pro 230SN, sector `0x7A000` is empty (`0xFF`) and the board and panel record moves to `0x7E000`.
-
-| Address Range | Verified Contents on HSEL3_02_30M_35 |
+| Address Range | Purpose |
 | :--- | :--- |
-| `0x00000..0x0B030` | Bootloader (`KNLT` at `+0x08`, `boot version2.0:V20241202` at `0x0B000`) |
-| `0x0D000..0x37FFF` | Main stock application (`KNLT` at `0x0D000`) |
-| `0x39000..0x3E118` | Display driver (`0x39AE0..0x39CB0` vtable, `0x3CEFC` init for `panel_id=14`, `0x3F400` zero-padded) |
-| `0x46000..0x47F47`, `0x4C000..0x4DF47` | Stock image Slots A and B (7-byte header + 8,000-byte 2-bpp `0x55` frame), wiped by `flash_zbee213.py` |
-| `0x7A000..0x7AFFF` | Empty (`0xFF`) |
-| `0x7B000..0x7B91F` | Factory config records |
-| `0x7D000..0x7D064` | Barcode and serial ASCII |
-| `0x7E000..0x7E08D` | Board and panel record: `w=122`, `h=250`, `size=230`, `dpi=125`, `0x7E02C=0x84`/`0x7E02D=0x04` (`pinout_mode=1`), `0x7E02F=0x26` (`panel_id=14`), `0x7E030=0x48` (`BUSY_N` active-LOW) |
-| `0x7F000` | RF crystal load capacitor calibration byte (`0x54`) |
+| `0x00000..0x2DFFF` | ZBee213 application firmware (184 KiB ceiling, `KNLT` header at `+0x08`) |
+| `0x2E000..0x30FFF` | Custom image Slot A (12 KiB, 256-B header + LZ4/XOR payload) |
+| `0x31000..0x33FFF` | Custom image Slot B (12 KiB, atomic A/B swap) |
+| `0x34000..0x3FFFF` | Zigbee `NV_1` storage (wiped during initial flash to clear pre-existing bytes) |
+| `0x40000..0x6DFFF` | Zigbee OTA staging bank (`0x40000..0x41FFF`, `0x46000..0x47FFF`, `0x4C000..0x4DFFF` wiped on initial flash) |
+| `0x6E000..0x77FFF` | `CFG_PRE_INSTALL_CODE`, `CFG_FACTORY_RST_CNT`, `NV_2`, `MAC`, and `F_Cfg` (with `0x7F000` crystal cap copied to `0x77000`) |
+| `0x78000..0x79FFF` | Read-only guard boundary |
+| `0x7A000..0x7AFFF` | Stellar 2.13" factory panel record (`type=0x03`/`0x04` 250x122 131 DPI, `type=0x02` MFN 212x104 111 DPI), empty (`0xFF`) on Polaris |
+| `0x7B000..0x7BFFF` | Factory configuration block |
+| `0x7D000..0x7DFFF` | Tag barcode and serial ASCII record |
+| `0x7E000..0x7EFFF` | Polaris Pro 230SQ-N panel record (`w=122`, `h=250`, `size=230`, `dpi=125`, `pinout_mode=1`, `panel_code=0x26`, `BUSY` polarity), empty (`0xFF`) on Stellar |
+| `0x7F000..0x7FFFF` | RF 24 MHz crystal load-capacitor calibration byte (`0x50` on Pro-213R-N, `0x54` on MFN@-E31A and Polaris 230SQ-N) |
 
 SPI flash chips commonly remain in Deep Power-Down out of reset and ship with 16-bit Status Register protection (`SR1` + `SR2`, mask `0x407C`, covering `BP` and `CMP` bits). Wired flashers must issue `0xAB` via raw Telink MSPI registers, wait 5 ms, clear both `SR1` (`0x01`) and `SR2` (`0x31` or 16-bit `0x01`), and verify `(status & 0x407C) == 0`. Never execute full chip erase (`0x60` / `0xC7`), and protect `0x78000..0x7FFFF` from writes or erases.
 
@@ -69,7 +50,7 @@ SPI flash chips commonly remain in Deep Power-Down out of reset and ship with 16
 
 ### 3.1. Stellar 2.13" (`pinout_mode == 0`)
 
-| Subsystem | Function | Pin | Pin ID | Polarity and Verified Behavior |
+| Subsystem | Function | Pin | Pin ID | Polarity and Behavior |
 | :--- | :--- | :--- | :--- | :--- |
 | Display | `EPD_ENABLE` | `PB7` | `0x0180` | Active-LOW (`0` = ON) on JD79656 and Stellar-MFN@-E31A, Hi-Z with 1 MOhm pull-up when OFF |
 | Display | `EPD_RESET` | `PD4` | `0x0310` | Active-LOW reset pulse |
@@ -87,36 +68,34 @@ SPI flash chips commonly remain in Deep Power-Down out of reset and ship with 16
 | UART | `UART_TX` | `PB1` | `0x0102` | Debug TX pad |
 | Auxiliary | `PC5`, `PA5`, `PB2` | `PC5`, `PA5`, `PB2` | `0x0220`, `0x0020`, `0x0104` | `PC5` is `EPD_ENABLE` on SSD1680/UC 250x122 batches, `PA5`/`PB2` kept low-leakage |
 
-### 3.2. Polaris Pro 230SN (`pinout_mode == 1`, HSEL3_02_30M_35)
+### 3.2. Polaris Pro 230SQ-N (`pinout_mode == 1`, HSEL3_02_30M_35)
 
-| Subsystem | Function | Pin | Pin ID | Polarity and Verified Behavior |
+| Subsystem | Function | Pin | Pin ID | Polarity and Behavior |
 | :--- | :--- | :--- | :--- | :--- |
-| Display | `EPD_PWR_EN` | None | - | No `EPD_ENABLE` GPIO (`0x3A3BA` skips power switch, `PB5`/`PC5`/`PA5`/`PB2` unused by EPD) |
-| Display | `EPD_RESET` | `PD4` | `0x0310` | Active-LOW (`0x3A310`: H 20 ms, L 200 ms, H 20 ms, L 200 ms, H 20 ms) |
-| Display | `EPD_DC` | `PB7` | `0x0180` | `0` = command, `1` = data (conflicts with HW `SPI_GPIO_GROUP_B6B7D2D7` `SPI_DI`, so bit-bang SPI is required) |
+| Display | `EPD_PWR_EN` | None | - | No `EPD_ENABLE` GPIO (panel powered directly, `PB5`/`PC5`/`PA5`/`PB2` unused by EPD) |
+| Display | `EPD_RESET` | `PD4` | `0x0310` | Active-LOW (H 20 ms, L 200 ms, H 20 ms, L 200 ms, H 20 ms) |
+| Display | `EPD_DC` | `PB7` | `0x0180` | `0` = command, `1` = data (conflicts with HW `SPI_GPIO_GROUP_B6B7D2D7` `SPI_DI`, so bit-bang SPI is used) |
 | Display | `EPD_CS` | `PD2` | `0x0304` | Active-LOW (`0` = selected), kept LOW continuously across `0x70`/`0x92` register reads |
 | Display | `EPD_CLK` | `PD7` | `0x0380` | Software SPI Mode 0 clock |
 | Display | `EPD_MOSI` | `PB6` | `0x0140` | Bidirectional SPI SDA |
 | Display | `EPD_BUSY` | `PA1` | `0x0002` | Active-LOW (`1` = idle, `0` = busy), `IE=0` with 100 kOhm pull-down when idle |
-| RGB LED | `LED_RED` / `LED_GREEN` | `PB4` / `PD3` | `0x0110` / `0x0308` | Active-LOW common-anode (`10 kOhm` pull-up in sleep) |
+| RGB LED | `LED_RED` / `LED_GREEN` | `PB4` / `PD3` | `0x0110` / `0x0308` | Active-LOW common-anode (10 kOhm pull-up in sleep) |
 | RGB LED | `LED_BLUE` / `SWS` | `PA7` | `0x0080` | Active-LOW, shared with `SWS`, restored to `AS_SWIRE` with 10 kOhm pull-up (`PM_PIN_PULLUP_10K`) |
 | NFC | `NFC_SDA` / `NFC_SCL` | `PC0` / `PC1` | `0x0201` / `0x0202` | Hardware I2C (`I2C_GPIO_GROUP_C0C1`) to integrated Fudan die (`0xA6` / 7-bit `0x53`) |
 | NFC | `NFC_CS` / `NFC_IRQ` | `PC6` / `PC4` | `0x0240` / `0x0210` | `PC6` active-LOW during I2C (500-1000 us delay), `PC4` active-LOW IRQ |
 | Battery | `VBAT_ADC` | `PB0` | `0x0101` | Internal/direct `B0P` SAR ADC (1/8 prescaler). Never define `USE_RC_VBAT` (even as `0`), because upstream `adc_drv.c` checks `#ifndef USE_RC_VBAT` and otherwise leaves `PB0` floating at 0 mV, triggering immediate deep sleep |
-| NTC | `PA6` / `PB3` | `PA6` / `PB3` | `0x0040` / `0x0108` | Stock thermistor divider, disabled (`IE=0`, 100 kOhm pull-down) in ZBee213 |
-| Unused | `PC5`, `PD5` | `PC5`, `PD5` | `0x0220`, `0x0320` | `PC5` `IE=0` (`0x265A6`). `PD5` reads `0` at reset, so `BUTTON1` input (`PD5_INPUT_ENABLE=0`, `BUTTON1_ON=1`) and `task_keys()` are disabled to avoid reset loops |
+| NTC | `PA6` / `PB3` | `PA6` / `PB3` | `0x0040` / `0x0108` | Board thermistor divider, disabled (`IE=0`, 100 kOhm pull-down) in ZBee213 |
+| Unused | `PC5`, `PD5` | `PC5`, `PD5` | `0x0220`, `0x0320` | `PC5` `IE=0` to avoid leakage. `PD5` reads `0` at reset, so `BUTTON1` input (`PD5_INPUT_ENABLE=0`, `BUTTON1_ON=1`) and `task_keys()` are disabled |
 
 ---
 
-## 4. Loadable EPD Plugin Architecture (`0x3D000`) & Display Geometry
+## 4. Display Geometry and Framebuffer Layout
 
-On HS_EL5102_1M_62_04 and HS_EL5102_1FM_60_00, Hanshow compiles a generic panel framework into `0x23FD8..0x25A1C` and isolates controller commands inside `0x3D000..0x3DF1C`, dispatched from `0x3F400..0x3F5A0` through a 24-entry vtable at `0x3F5E0`.
-
-Panel descriptors on Stellar 2.13" (`0x2CC05..0x2CCD3`) define Type `0x03`/`0x04` (250x122 BWR, 131 DPI, 4,000 bytes per plane with 6 trailing pad bits per scanline, `EPD_JD_X_MIRROR=1u`) and Type `0x02` (Stellar-MFN@-E31A 212x104 B/W, 111 DPI, 2,756 bytes per plane with 0 trailing pad bits, `EPD_SSD_X_MIRROR=1u`). On Polaris Pro 230SN (`0x7E000` record, `panel_code=0x26`, `panel_id=14`), 122x250 active pixels are packed 2-bpp MSB-first into a 128x250 GRAM stride (32 bytes/row x 250 rows = 8,000 bytes on `CMD 0x10`: `00` Black, `01` White `0x55`, `10` Yellow `0xAA`, `11` Red `0xFF`).
+Stellar 250x122 BWR tags use two 1-bpp planes of 4,000 bytes each (16 bytes/row x 250 rows, 6 trailing padding bits per row, `EPD_JD_X_MIRROR=1u`). Stellar-MFN@-E31A (212x104 B/W freezer) uses 2,756 bytes per plane (13 bytes/row x 212 rows, 0 padding bits, `EPD_SSD_X_MIRROR=1u`). Polaris Pro 230SQ-N packs 122x250 active pixels 2-bpp MSB-first into a 128x250 GRAM stride (32 bytes/row x 250 rows = 8,000 bytes on `CMD 0x10`: `00` Black, `01` White `0x55`, `10` Yellow `0xAA`, `11` Red `0xFF`).
 
 ---
 
-## 5. Exact Display Controller Sequences
+## 5. Display Controller Sequences
 
 ### 5.1. JD79656 (250x122 BWR)
 
@@ -134,7 +113,7 @@ Panel descriptors on Stellar 2.13" (`0x2CC05..0x2CCD3`) define Type `0x03`/`0x04
 4. Stream 2,756 visible B/W bytes on `0x24` (`0`=Black, `1`=White) with `0x4E (0x00)` + `0x4F (0xD3, 0x00)`, zero-fill `0x26`, send `0x22 (0xC7)`, `0x20`, wait `PA1 == 0`.
 5. Shutdown: `0x10 (0x01)`, zero SPI pins, disable `PA1` input, float `PB7`.
 
-### 5.3. Polaris Pro 230SN JD79667 (250x122 4-Color BWRY)
+### 5.3. Polaris Pro 230SQ-N JD79667 (250x122 4-Color BWRY)
 
 1. No `EPD_ENABLE` GPIO (`EPD_HAS_ENABLE=0`). Pulse `PD4`: H 20 ms, L 200 ms, H 20 ms, L 200 ms, H 20 ms, wait `PA1 == 1` (1,000 ms timeout).
 2. Send `0x4D (0x78)`, `0xAE (0x8F)`, `0xBD (0x80)`. Keep `PD2` (`CS`) LOW across `0x70` + 3-byte read and, if `id[0] != 0x8E && != 0x89`, send `0xA2 (0x00, 0x0F, 0x09, 0x00, 0x01)`, read `0x92` (3 B with `CS=0`), and send `0xAD (0x1F)` if `otp[1] == 0xAD`. Then send `0xB6 (0x0F)`, `0x00 (0x07, 0x29)`, `0x01 (0x07, 0x00)`, `0x03 (0x10, 0x54, 0x44)`, `0x06 (0x07, 0x09, 0x22, 0x1F, 0x16, 0x2E, 0x23)`, `0x30 (0x08)`, `0x50 (0x37)`, `0xF0 (0x7D)`, `0x60 (0x02, 0x02)`, `0x61 (0x00, 0x80, 0x00, 0xFA)`, `0x65 (0x00, 0x00, 0x00, 0x00)`, `0xE3 (0x22)`, `0xE7 (0x1C)`, `0xE9 (0x01)`.
@@ -145,10 +124,10 @@ Panel descriptors on Stellar 2.13" (`0x2CC05..0x2CCD3`) define Type `0x03`/`0x04
 
 ## 6. Cross-Revision Summary
 
-| Feature | JD79656 (Pro-213R-N / M3N@) | MFN SSD1680 (Stellar-MFN@-E31A) | SSD1680 / UC (M3N@ / MN@) | Polaris Pro 230SN (HSEL3_02_30M_35) |
+| Feature | JD79656 (Pro-213R-N / M3N@) | MFN SSD1680 (Stellar-MFN@-E31A) | SSD1680 / UC (M3N@ / MN@) | Polaris Pro 230SQ-N (HSEL3_02_30M_35) |
 | :--- | :--- | :--- | :--- | :--- |
 | PCB | HS_EL5102_1M_62_04 | HS_EL5102_1FM_60_00 | HS_EL5102_1M_62_04 | HSEL3_02_30M_35 (HS9118 SiP) |
-| Controller | Fitipower JD79656 | SSD1680 (B/W) | SSD1680 or UC8151/UC8252 | Fitipower JD79667 (`panel_id=14`, `0x26`) |
+| Controller | Fitipower JD79656 | SSD1680 (B/W) | SSD1680 or UC8151/UC8252 | Fitipower JD79667 (`panel_code=0x26`) |
 | `EPD_ENABLE` | `PB7`, active-LOW | `PB7`, active-LOW | `PC5` active-LOW (+ `PB7` on SSD1680) | None (`PB5`/`PC5` unused) |
 | `EPD_BUSY` (`PA1`) | Active-LOW (`1`=idle) | Active-HIGH (`0`=idle) | Active-HIGH (SSD1680), active-LOW (UC) | Active-LOW (`1`=idle) |
 | SPI (`CS`/`DC`/`CLK`/`MOSI`) | `PB4`/`PD7`/`PB5`/`PB6` | `PB4`/`PD7`/`PB5`/`PB6` | `PB4`/`PD7`/`PB5`/`PB6` | `PD2`/`PB7`/`PD7`/`PB6` (`pinout_mode=1`) |
