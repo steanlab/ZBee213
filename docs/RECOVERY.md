@@ -1,10 +1,10 @@
-# Recovering / Unbricking Hanshow Stellar 2.13" & Polaris Pro 230SN Tags
+# Recovering / Unbricking Hanshow Stellar 2.13" & Polaris Pro 230SQ-N Tags
 
 ## Why Browser TX-Only Flashers Fail
 
 Halting the MCU immediately out of reset leaves newer SPI flash chips (`0xEB6013`, `0x681013`) in Deep Power-Down until `0xAB` + 5 ms is sent, and clearing only 8-bit `SR1` leaves 16-bit `SR1+SR2` (`0x407C`) `CMP`/`BP` protection active, causing silent write and erase failures. Always keep `PA7` (`SWS`) disconnected during battery operation, remove all batteries before wiring `SWS` + `NRST`, and never erase only sector `0` alone (Boot ROM falls back across `0x00000`, `0x20000`, `0x40000`).
 
-Never run full Chip Erase (`0x60` / `0xC7`). Upper sectors (`0x7A000..0x7FFFF`) hold panel geometry (`0x7A000` on Stellar, `0x7E000` on Polaris Pro 230SN), factory records (`0x7B000`), serial/barcode strings (`0x7D000`), and RF crystal calibration (`0x7F000`).
+Never run full Chip Erase (`0x60` / `0xC7`). Upper sectors (`0x7A000..0x7FFFF`) hold panel geometry (`0x7A000` on Stellar, `0x7E000` on Polaris Pro 230SQ-N), factory records (`0x7B000`), serial/barcode strings (`0x7D000`), and RF crystal calibration (`0x7F000`).
 
 ## Method 1 (Recommended): Bidirectional RP2040 (`tools/flash_zbee213.py`)
 
