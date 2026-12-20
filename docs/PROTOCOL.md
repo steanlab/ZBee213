@@ -12,7 +12,7 @@ Display layouts, icons, QR/chart rendering, custom images, LED alerts, and panel
 | `ZBee213-SSD1680` | `0x8214` | Hanshow Stellar-M3N / MN@ (SSD1680 250x122 BWR, `PC5+PB7` enable, `PA1` active-high busy) |
 | `ZBee213-UC` | `0x8215` | Hanshow Stellar 2.13" UC revisions (UC8151/UC8252 250x122 BWR, `PC5` enable, `PA1` active-low busy) |
 | `ZBee213-MFN-SSD1680` | `0x8216` | Hanshow Stellar-MFN@-E31A (HS_EL5102_1FM_60_00, SSD1680 212x104 B/W freezer, `PB7=0` enable, `PA1` active-high busy) |
-| `ZBee213-Polaris230-BWRY` | `0x8217` | Hanshow Polaris Pro 230SN (HSEL3_02_30M_35, JD79667 250x122 4-color BWRY, `pinout_mode=1`, no `EPD_ENABLE`, `PB0` VBAT, NFC `0xA6`/`0xAE`) |
+| `ZBee213-Polaris230-BWRY` | `0x8217` | Hanshow Polaris Pro 230SQ-N (HSEL3_02_30M_35, JD79667 250x122 4-color BWRY, `pinout_mode=1`, no `EPD_ENABLE`, `PB0` VBAT, NFC `0xA6`/`0xAE`) |
 
 ## Cluster `0xFC00` Attributes
 
