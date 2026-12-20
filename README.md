@@ -1,4 +1,4 @@
-# ZBee213: Zigbee 3.0 Firmware for 2.13" Hanshow Stellar & Polaris 230SN E-Ink Price Tags
+# ZBee213: Zigbee 3.0 Firmware for 2.13" Hanshow Stellar & Polaris 230SQ-N E-Ink Price Tags
 
 [![GitHub release](https://img.shields.io/github/v/release/steanlab/ZBee213?style=flat-square)](https://github.com/steanlab/ZBee213/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
@@ -8,7 +8,7 @@
 [![Tag](https://img.shields.io/badge/Tag-Hanshow%202.13%22%20BWR%2FBW%20%26%202.30%22%20BWRY-orange.svg?style=flat-square)](#firmware-targets)
 [![SoC](https://img.shields.io/badge/SoC-Telink%20TLSR8359-purple.svg?style=flat-square)](docs/HARDWARE.md)
 
-Standalone Zigbee 3.0 custom firmware for surplus Hanshow Stellar 2.13" electronic shelf labels (Pro-213R-N-E4LW / Stellar-M3N@, 250x122 BWR, HS_EL5102_1M_62_04 PCB, and Stellar-MFN@-E31A, 212x104 B/W freezer, HS_EL5102_1FM_60_00 PCB) and Hanshow Polaris Pro 230SN (250x122 4-color BWRY, HSEL3_02_30M_35 PCB, HS9118 SiP), based on the Telink TLSR8359 SoC.
+Standalone Zigbee 3.0 custom firmware for surplus Hanshow Stellar 2.13" electronic shelf labels (Pro-213R-N-E4LW / Stellar-M3N@, 250x122 BWR, HS_EL5102_1M_62_04 PCB, and Stellar-MFN@-E31A, 212x104 B/W freezer, HS_EL5102_1FM_60_00 PCB) and Hanshow Polaris Pro 230SQ-N (250x122 4-color BWRY, HSEL3_02_30M_35 PCB, HS9118 SiP), based on the Telink TLSR8359 SoC.
 
 Project pages: [Hackaday.io](https://hackaday.io/project/207733-zbee213-zigbee-30-for-hanshow-stellar-213-esl) | [Hackster.io](https://www.hackster.io/steam/zbee213-custom-zigbee-3-0-firmware-for-hanshow-2-13-tags-4e5476) | [Releases & OTA](https://github.com/steanlab/ZBee213/releases)
 
@@ -27,7 +27,7 @@ As the reference project in the unified ZBee firmware family, it combines the TL
 | Repository | Size | Resolution & Colors | SoC | Supported Tag Models | Protocol Engine |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | [ZBee154](https://github.com/steanlab/ZBee154) | 1.54" / 1.60" | 200x200 (BWRY / BWR) | TLSR8359 | Nebular 154Q-N / Plus / Pro, Nebular 154R-N, Stellar Pro-154R-N, Polaris 160SQ-NP | `0xFC00` v1 (5 layouts, 24 icons) |
-| [ZBee213](https://github.com/steanlab/ZBee213) | 2.13" / 2.30" | 250x122 BWR/BWRY, 212x104 B/W | TLSR8359 | Stellar Pro-213R-N, Stellar-M3N@, Stellar-MFN@, Polaris Pro 230SN | `0xFC00` v2 (7 layouts, `dashboard`, LZ4, 32 icons) |
+| [ZBee213](https://github.com/steanlab/ZBee213) | 2.13" / 2.30" | 250x122 BWR/BWRY, 212x104 B/W | TLSR8359 | Stellar Pro-213R-N, Stellar-M3N@, Stellar-MFN@, Polaris Pro 230SQ-N | `0xFC00` v2 (7 layouts, `dashboard`, LZ4, 32 icons) |
 | [ZBee420](https://github.com/steanlab/ZBee420) | 4.20" | 400x300 (BWR) | TLSR825x | Stellar-XL-3N@ E31PA (reed switch), Stellar Pro 420R-N D5LW | `0xFC00` v1 (5 layouts, 24 icons 48x48) |
 | [ZBee437](https://github.com/steanlab/ZBee437) | 4.37" | 516x368 (BWRY) | TLSR8258 | Nebular Pro 437Q-N | `0xFC00` v2 (7 layouts, `dashboard`, LZ4) |
 
@@ -41,13 +41,13 @@ Flash memory layouts and SWire/UART unlock sequences differ between tag families
 | `ZBee213-SSD1680` | `0x8214` | Solomon SSD1680 | 250x122 BWR | For Stellar-M3N@ / MN@ SSD1680 panel batches (`PC5+PB7` enable, `PA1` active-high busy) |
 | `ZBee213-UC` | `0x8215` | UltraChip UC8151 / UC8252 | 250x122 BWR | For Stellar 213 UC revisions (`PC5` enable, `PA1` active-low busy) |
 | `ZBee213-MFN-SSD1680` | `0x8216` | Solomon SSD1680 | 212x104 B/W | Hardware-verified on Stellar-MFN@-E31A freezer tag (`PB7=0` enable, `PA1` active-high busy) |
-| `ZBee213-Polaris230-BWRY` | `0x8217` | Fitipower JD79667 | 250x122 BWRY | Hardware-verified boot & EPD on Polaris Pro 230SN (`pinout_mode=1`, no `EPD_ENABLE`, `PB0` VBAT, native yellow) |
+| `ZBee213-Polaris230-BWRY` | `0x8217` | Fitipower JD79667 | 250x122 BWRY | Hardware-verified boot & EPD on Polaris Pro 230SQ-N (`pinout_mode=1`, no `EPD_ENABLE`, `PB0` VBAT, native yellow) |
 
 ## Key Capabilities
 
-ZBee213 streams 250x122 BWR/BWRY (and 212x104 B/W on MFN) directly to panel SRAM with zero full-screen framebuffer RAM overhead. It ships with `tools/flash_zbee213.py` for dual-verified 512 KiB backup, 16-bit `SR1+SR2` unlock, automatic variant detection across all 5 targets, and a strict `< 0x78000` write guard that preserves factory calibration and ZBee213 NV/pairing state on upgrades. For Stellar 2.13" PCBs, a 3D-printable pogo-pin jig is included in [`hardware/pogo-jig/`](hardware/pogo-jig/README.md), while Polaris Pro 230SN uses wired pads as documented in [`docs/FLASHING.md`](docs/FLASHING.md).
+ZBee213 streams 250x122 BWR/BWRY (and 212x104 B/W on MFN) directly to panel SRAM with zero full-screen framebuffer RAM overhead. It ships with `tools/flash_zbee213.py` for dual-verified 512 KiB backup, 16-bit `SR1+SR2` unlock, automatic variant detection across all 5 targets, and a strict `< 0x78000` write guard that preserves factory calibration and ZBee213 NV/pairing state on upgrades. For Stellar 2.13" PCBs, a 3D-printable pogo-pin jig is included in [`hardware/pogo-jig/`](hardware/pogo-jig/README.md), while Polaris Pro 230SQ-N uses wired pads as documented in [`docs/FLASHING.md`](docs/FLASHING.md).
 
-Custom cluster `0xFC00` provides 7 built-in layouts (`classic`, `sensor`, `alert`, `qr`, `chart`, adaptive 1-4 tile `dashboard` with inline `[icon]` tags, and `custom` dual-slot LZ4/XOR bitmaps via `custom_image`), runtime orientation (`0/90/180/270` deg), 32 sharp 32x32 icons, and packed UTF-8 fonts (Cyrillic, Latin Extended, Polish, Lithuanian, German, and French). Integrated NFC (`FM11NT08x` / `FM11NT083V`) triggers Zigbee `Toggle` (`0x0006`) on phone tap, alongside a 2550 mV EPD brownout guard and standard Zigbee OTA updates.
+Custom cluster `0xFC00` provides 7 built-in layouts (`classic`, `sensor`, `alert`, `qr`, `chart`, adaptive 1-4 tile `dashboard` with inline `[icon]` tags, and `custom` dual-slot LZ4/XOR bitmaps via `custom_image`), runtime orientation (0/90/180/270 deg), 32 sharp 32x32 icons, and packed UTF-8 fonts (Cyrillic, Latin Extended, Polish, Lithuanian, German, and French). Integrated NFC triggers Zigbee `Toggle` (`0x0006`) on phone tap, alongside a 2550 mV EPD brownout guard and standard Zigbee OTA updates.
 
 ## Home Assistant & Zigbee2MQTT Setup
 
@@ -62,7 +62,7 @@ Custom cluster `0xFC00` provides 7 built-in layouts (`classic`, `sensor`, `alert
    ota:
      zigbee_ota_override_index_location: https://github.com/steanlab/ZBee213/releases/latest/download/ota_index.json
    ```
-3. Restart Zigbee2MQTT, pair the tag, and publish display updates to `zigbee2mqtt/<friendly_name>/set` (use `"accent": "yellow"` for native yellow on Polaris Pro 230SN `0x8217`):
+3. Restart Zigbee2MQTT, pair the tag, and publish display updates to `zigbee2mqtt/<friendly_name>/set` (use `"accent": "yellow"` for native yellow on Polaris Pro 230SQ-N `0x8217`):
    ```json
    {
      "layout": "dashboard",
