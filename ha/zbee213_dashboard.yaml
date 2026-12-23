@@ -1,7 +1,7 @@
 blueprint:
-  name: ZBee213 — Adaptive Dashboard (1 to 4 Tiles, 250x122)
+  name: "ZBee213: Adaptive Dashboard (1 to 4 Tiles)"
   description: >
-    Displays 1 to 4 Home Assistant entities on the 2.13" ZBee213 panel.
+    Displays 1 to 4 Home Assistant entities on the 2.13" or 2.30" ZBee213 panel.
     Leave tiles 3 or 4 empty to expand remaining tiles automatically.
   domain: automation
   input:
@@ -97,6 +97,12 @@ blueprint:
           min: -1000
           max: 999999
           step: 0.1
+    alert_accent:
+      name: High Threshold Accent
+      default: red
+      selector:
+        select:
+          options: [red, yellow]
     min_interval_minutes:
       name: Minimum Refresh Interval (minutes)
       default: 15
@@ -132,6 +138,7 @@ variables:
   t4_ent: !input tile4_entity
   pres_ent: !input presence_sensor
   thr: !input alert_threshold
+  thr_accent: !input alert_accent
   min_mins: !input min_interval_minutes
   invert_flag: !input dark_mode
 
@@ -186,7 +193,7 @@ actions:
           {%- endif -%}
         {%- endmacro %}
         {% set v1 = states(t1_ent) | float(none) %}
-        {% set ac = 'red' if (v1 is not none and v1 >= (thr | float(999999))) else 'normal' %}
+        {% set ac = thr_accent if (v1 is not none and v1 >= (thr | float(999999))) else 'normal' %}
         {{ {
           'layout': 'dashboard',
           'rotation': rot_val,
