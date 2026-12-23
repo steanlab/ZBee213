@@ -47,13 +47,13 @@ Flash memory layouts and SWire/UART unlock sequences differ between tag families
 
 ZBee213 streams 250x122 BWR/BWRY (and 212x104 B/W on MFN) directly to panel SRAM with zero full-screen framebuffer RAM overhead. It ships with `tools/flash_zbee213.py` for dual-verified 512 KiB backup, 16-bit `SR1+SR2` unlock, automatic variant detection across all 5 targets, and a strict `< 0x78000` write guard that preserves factory calibration and ZBee213 NV/pairing state on upgrades. For Stellar 2.13" PCBs, a 3D-printable pogo-pin jig is included in [`hardware/pogo-jig/`](hardware/pogo-jig/README.md), while Polaris Pro 230SQ-N uses wired pads as documented in [`docs/FLASHING.md`](docs/FLASHING.md).
 
-Custom cluster `0xFC00` provides 7 built-in layouts (`classic`, `sensor`, `alert`, `qr`, `chart`, adaptive 1-4 tile `dashboard` with inline `[icon]` tags, and `custom` dual-slot LZ4/XOR bitmaps via `custom_image`), runtime orientation (0/90/180/270 deg), 32 sharp 32x32 icons, and packed UTF-8 fonts (Cyrillic, Latin Extended, Polish, Lithuanian, German, and French). Integrated NFC triggers Zigbee `Toggle` (`0x0006`) on phone tap, alongside a 2550 mV EPD brownout guard and standard Zigbee OTA updates.
+Custom cluster `0xFC00` provides 7 built-in layouts (`classic`, `sensor`, `alert`, `qr`, `chart`, adaptive 1-4 tile `dashboard` with inline `[icon]` tags, and `custom` dual-slot LZ4/XOR bitmaps via `custom_image`), runtime orientation (0/90/180/270 deg), 32 sharp 32x32 icons, and packed UTF-8 fonts (Cyrillic, Latin Extended, Polish, Lithuanian, German, and French). Integrated NFC triggers Zigbee `Toggle` (`0x0006`) on phone tap, restarts pairing with a double yellow flash on factory-new tags, and performs a full 5-tap factory reset within 20 s, alongside a 2550 mV EPD brownout guard and standard Zigbee OTA updates.
 
 ## Home Assistant & Zigbee2MQTT Setup
 
 ### Zigbee2MQTT (Recommended)
 
-1. Copy [`z2m/zbee213.mjs`](z2m/zbee213.mjs) into your Zigbee2MQTT `external_converters/` directory.
+1. Skip steps 1-3 if your Zigbee2MQTT already includes built-in `ZBee213` support via `zigbee-herdsman-converters 26.145.0+` (otherwise copy [`z2m/zbee213.mjs`](z2m/zbee213.mjs) into your Zigbee2MQTT `external_converters/` directory).
 2. Enable external converters and the OTA index in `configuration.yaml`:
    ```yaml
    advanced:
@@ -84,6 +84,7 @@ Copy [`zha/quirk_zbee213.py`](zha/quirk_zbee213.py) into your ZHA `custom_zha_qu
 
 | Document | Contents |
 | :--- | :--- |
+| [Quick Start Guide](docs/QUICK_START.md) | Pairing, everyday NFC wake and actions, 5-tap factory reset, hardware reboot, and battery care |
 | [Hardware & Pinouts](docs/HARDWARE.md) | TLSR8359 pinouts, HS_EL5102_1M_62_04 / 1FM_60_00 / HSEL3_02_30M_35 pad maps, panel driver differences, `PA7`/`SWS` coexistence, NFC, battery monitoring |
 | [Flashing & Backup](docs/FLASHING.md) | RP2040 bridge setup, backup verification, 16-bit flash unlock, `< 0x78000` safety map, manual `RST -> GND` fallback, flashing all 5 variants, OTA updates |
 | [Cluster `0xFC00` Protocol](docs/PROTOCOL.md) | Attribute IDs, layout specifications, adaptive `dashboard` `[icon]` tags, LZ4 `custom_image` framing, `notify_led`, NFC tap |
