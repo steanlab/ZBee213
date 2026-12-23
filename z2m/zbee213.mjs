@@ -391,7 +391,7 @@ function zbee213PanelExtend() {
         e.text('line2', ea.ALL).withDescription('Line 2'),
         e.text('line3', ea.ALL).withDescription('Line 3'),
         e.text('line4', ea.ALL).withDescription('Line 4 (or JSON array of chart values)'),
-        e.enum('accent', ea.ALL, ACCENTS).withDescription('Accent color (yellow falls back to red on BWR)'),
+        e.enum('accent', ea.ALL, ACCENTS).withDescription('Accent color (native yellow on Polaris 230SQ-N BWRY; falls back to red on BWR)'),
         e.binary('invert', ea.ALL, true, false).withDescription('Dark theme'),
         e.enum('notify_led', ea.ALL, LED_COLORS).withDescription('Blink RGB LED for 5 s'),
         e.enum('panel_status', ea.STATE, PANEL_STATUSES).withDescription('Last EPD refresh status'),
@@ -421,7 +421,7 @@ export default {
     zigbeeModel: ['ZBee213'],
     model: 'ZBee213',
     vendor: 'steanlab',
-    description: 'Hanshow Stellar Pro-213R-N / M3N / MFN@ 2.13" (250x122 / 212x104 BWR) Zigbee e-paper tag',
+    description: 'Hanshow Stellar 2.13" & Polaris Pro 230SQ-N 2.30" (250x122 BWR/BWRY, 212x104 B/W) Zigbee e-paper tag',
     ota: true,
     extend: [
         m.deviceAddCustomCluster(CLUSTER_NAME, {
