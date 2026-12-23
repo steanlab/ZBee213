@@ -92,7 +92,7 @@ sudo python3 tools/flash_zbee213.py --apply ZBee213-Polaris230-BWRY.bin
 3. Wakes flash (`0xAB`), clears 16-bit `SR1+SR2` (`0x40FC`), erases stale `0x2E000..0x33FFF`, `NV_1`/`NV_2` (`0x34000..0x41FFF`, `0x6E000..0x77FFF`), and Polaris image slots (`0x46000..0x47FFF`, `0x4C000..0x4DFFF`), writes firmware with sector `0` last, and verifies full 512 KiB readback plus `after[0x78000:] == before[0x78000:]`.
 4. Automatically rolls back touched sectors from `before-1.bin` if any verification error occurs.
 
-When re-flashing an existing ZBee213 tag by wire and you want to preserve Zigbee pairing and saved display state, append `--no-wipe-nv`. Once ZBee213 is running, send future updates over Zigbee OTA using the `.zigbee` file matching your `IMAGE_TYPE`.
+When re-flashing an existing ZBee213 tag by wire and you want to preserve Zigbee pairing and saved display state, append `--no-wipe-nv` (omit `--no-wipe-nv` if upgrading an old `<= v0.5.0` tag stuck on an unreachable network so `NV_1`/`NV_2` are cleared). Once ZBee213 is running, send future updates over Zigbee OTA using the `.zigbee` file matching your `IMAGE_TYPE`.
 
 ---
 
@@ -100,7 +100,7 @@ When re-flashing an existing ZBee213 tag by wire and you want to preserve Zigbee
 
 1. Wait for `Verified OK! Full flash matches expected image` (~6 min 33 s total).
 2. Disconnect `SWS` and `3V3` from the tag (`PA7` shares `SWS` with the active-low blue LED, so leaving `SWS` wired interferes with blue flashes and deep sleep).
-3. Insert fresh 3.0 V batteries. Within 1 second the status LED blinks twice, and within ~15 to 25 seconds the e-paper shows the `ZBee213 / Waiting... / ID 8213` (`8216` on MFN, `8217` on Polaris Pro 230SQ-N) splash screen.
+3. Insert fresh 3.0 V batteries. Within 1 second the status LED blinks **yellow** twice (confirming factory-new pairing mode, or **green** if NV was preserved), and within ~15 to 25 seconds the e-paper shows the `ZBee213 / Waiting... / ID 8213` (`8216` on MFN, `8217` on Polaris Pro 230SQ-N) splash screen. Tapping an NFC phone confirms state anytime: double **yellow** restarts pairing on a factory-new tag, while 5 taps within 20 s reset a paired tag.
 
 | Symptom | Cause | Fix |
 | :--- | :--- | :--- |
