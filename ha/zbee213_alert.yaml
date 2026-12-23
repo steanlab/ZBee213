@@ -1,5 +1,5 @@
 blueprint:
-  name: ZBee213 — Alert & LED Notification
+  name: "ZBee213: Alert and LED Notification"
   description: >
     Shows a high-contrast BWR alert banner or flashes the RGB LED when a binary
     sensor triggers, with optional clear refresh when OFF.
@@ -62,7 +62,7 @@ blueprint:
       default: red
       selector:
         select:
-          options: [red, normal]
+          options: [red, yellow, normal]
     alert_led:
       name: LED Blink Color (ON)
       default: red
