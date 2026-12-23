@@ -13,7 +13,7 @@ Standalone Zigbee 3.0 custom firmware for surplus Hanshow Stellar 2.13" electron
 Project pages: [Hackaday.io](https://hackaday.io/project/207733-zbee213-zigbee-30-for-hanshow-stellar-213-esl) | [Hackster.io](https://www.hackster.io/steam/zbee213-custom-zigbee-3-0-firmware-for-hanshow-2-13-tags-4e5476) | [Releases & OTA](https://github.com/steanlab/ZBee213/releases)
 
 <p align="center">
-  <img src="images/hero.jpg" alt="Hanshow Stellar 2.13&quot; tag running ZBee213 Zigbee 3.0 firmware" width="520">
+  <img src="docs/images/zbee213.jpg" alt="Hanshow Stellar 2.13&quot; tag running ZBee213 Zigbee 3.0 firmware" width="520">
 </p>
 
 ## Why ZBee213 Exists
