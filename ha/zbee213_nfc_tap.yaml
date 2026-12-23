@@ -1,5 +1,5 @@
 blueprint:
-  name: ZBee213 — NFC Tap Action
+  name: "ZBee213: NFC Tap Action"
   description: >
     Triggers a Home Assistant action when you tap the ZBee213 tag with a phone
     (NFC tap sends a Zigbee On/Off toggle event) and confirms with the tag LED.
