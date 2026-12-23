@@ -33,6 +33,10 @@ Display layouts, icons, QR/chart rendering, custom images, LED alerts, and panel
 | `0x000C` | Panel status | `UINT8` (`0x20`) | R, Reportable | `0` ok, `1` refreshing, `2` low_battery_skip, `3` busy_timeout, `4` qr_error, `5` img_error |
 | `0x000D` | Rotation | `UINT8` (`0x20`) | R / W | `0` = 0 deg, `1` = 90 deg, `2` = 180 deg, `3` = 270 deg |
 
+## NFC Tap Behavior (`v0.6.0+`)
+
+On a factory-new tag, a single NFC tap flashes the **yellow** LED twice and immediately restarts Zigbee network steering (`sensorDevice_bdbNetworkSteerStart()`). On a paired tag, taps 1-2 flash **green** twice and send On/Off `Toggle` (`0x0006`) with a 30 s fast-poll window when online, or call `app_rejoinNow()` when disconnected. Taps 3-4 within 20 s flash **yellow** twice as a reset warning without sending `Toggle`. Tap 5 within 20 s flashes **red** twice, waits for any active EPD refresh to finish safely, clears Zigbee and panel NV (`tl_bdbReset2FN()` and `nv_resetModule(NV_MODULE_APP)`), and reboots into factory-new pairing mode.
+
 ## Custom Image Upload Commands (`0xFC00`, Flash Slot `0x2E000..0x33FFF` A/B)
 
 Upload uses four cluster commands: `0x10` (`CMD_IMG_BEGIN`: `[totalLen:u32 LE][crc32:u32 LE][format:u8]`, format `1` = LZ4 2048-B ring, format `2` = per-scanline XOR + LZ4, max 12,032 B), `0x11` (`CMD_IMG_DATA`: `[offset:u32 LE][bytes...]`, contiguous chunks <= 44 B that trigger a 15 s fast-poll window and block sleep up to 30 s), `0x12` (`CMD_IMG_END`: verifies CRC-32/ISO-HDLC and dry-runs `lz_check`, commits to the inactive A/B slot `0x2E000` or `0x31000`, and refreshes if `layout == 5`), and `0x13` (`CMD_IMG_ABORT`: cancels active upload).
