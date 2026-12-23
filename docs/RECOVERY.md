@@ -1,5 +1,13 @@
 # Recovering / Unbricking Hanshow Stellar 2.13" & Polaris Pro 230SQ-N Tags
 
+## Factory Reset Without Disassembly (NFC, `v0.6.0+`)
+
+When a paired tag running `v0.6.0+` loses its old coordinator or was deleted with Force remove in Zigbee2MQTT, tap an NFC-enabled phone against the tag **5 times within 20 seconds**. Taps 1-2 flash **green** twice (normal `toggle` or `rejoin`), taps 3-4 flash **yellow** twice as a warning, and tap 5 flashes **red** twice, wipes Zigbee and saved display NV (`tl_bdbReset2FN()` and `nv_resetModule(NV_MODULE_APP)`), and reboots into `ZBee213 / Waiting...` in pairing mode.
+
+On a factory-new tag, a single NFC tap flashes **yellow** twice and restarts Zigbee network steering (`sensorDevice_bdbNetworkSteerStart()`). Before closing or deploying a tag, test once with an NFC phone: a **yellow** double flash confirms factory-new state, while a **green** double flash means the tag is still bound to a network.
+
+Shorting `NRST` to `GND` or removing batteries only performs a hardware reboot and does not clear Zigbee NV. Tags running older firmware (`<= v0.5.0`) that are still bound to an unreachable network must be reflashed by wire using `tools/flash_zbee213.py --apply` without `--no-wipe-nv` to clear `NV_1`/`NV_2` and upgrade to `v0.6.0+`.
+
 ## Why Browser TX-Only Flashers Fail
 
 Halting the MCU immediately out of reset leaves newer SPI flash chips (`0xEB6013`, `0x681013`) in Deep Power-Down until `0xAB` + 5 ms is sent, and clearing only 8-bit `SR1` leaves 16-bit `SR1+SR2` (`0x407C`) `CMP`/`BP` protection active, causing silent write and erase failures. Always keep `PA7` (`SWS`) disconnected during battery operation, remove all batteries before wiring `SWS` + `NRST`, and never erase only sector `0` alone (Boot ROM falls back across `0x00000`, `0x20000`, `0x40000`).
@@ -26,6 +34,3 @@ Then run:
 
 ```bash
 mpremote run tools/unlock_wipe.py
-```
-
-This wakes flash (`0xAB`), clears `SR1`/`SR2`, and erases the boot slots (`0x000000`, `0x020000`, `0x040000`) while leaving `>= 0x78000` untouched. After power-cycling `VCC`, flash ZBee213 via Method 1.
