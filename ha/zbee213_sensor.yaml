@@ -1,5 +1,5 @@
 blueprint:
-  name: ZBee213 — Smart Sensor Display (250x122)
+  name: "ZBee213: Smart Sensor Display (250x122 / 212x104)"
   description: >
     Displays 1 or 2 sensors on the 2.13" ZBee213 tag with inline secondary icon,
     high-threshold red highlight, hash-based deduplication, and battery-safe throttling.
@@ -63,7 +63,7 @@ blueprint:
         entity:
           domain: binary_sensor
     min_delta:
-      name: Minimum Value Change (Deprecated — kept for compatibility; throttled by interval & firmware hash)
+      name: Minimum Value Change (Deprecated, kept for compatibility, throttled by interval and firmware hash)
       default: 0
       selector:
         number:
@@ -96,7 +96,7 @@ blueprint:
       default: normal
       selector:
         select:
-          options: [normal, red]
+          options: [normal, yellow, red]
     dark_mode:
       name: Dark Theme (Invert)
       default: false
