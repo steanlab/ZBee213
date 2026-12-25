@@ -193,7 +193,18 @@ function prepareCustomImage(spec) {
     let format = 2;
 
     if (typeof spec === 'string') {
-        rawData = Buffer.from(spec, 'base64');
+        rawData = Buffer.from(spec.trim(), 'base64');
+        if (rawData.length > 7 && rawData[0] === 0x5a && rawData[1] === 0x42) {
+            const hdrFmt = rawData[2];
+            if (hdrFmt !== 1 && hdrFmt !== 2) throw new Error(`Unsupported custom_image format: ${hdrFmt}`);
+            const expectedCrc = rawData.readUInt32LE(3);
+            const payload = rawData.subarray(7);
+            if (payload.length === 0 || payload.length > IMG_MAX_BYTES) {
+                throw new Error(`Compressed custom_image size ${payload.length} exceeds ${IMG_MAX_BYTES} bytes`);
+            }
+            if ((crc32(payload) >>> 0) !== expectedCrc) throw new Error('custom_image CRC32 mismatch');
+            return {payload, format: hdrFmt, crc: expectedCrc};
+        }
     } else if (spec && typeof spec === 'object') {
         if (!spec.data) throw new Error('custom_image.data is required');
         rawData = Buffer.from(String(spec.data), 'base64');
@@ -295,7 +306,7 @@ function zbee213PanelExtend() {
                 const idx = LED_COLORS.indexOf(String(msg.notify_led).toLowerCase());
                 if (idx < 0) throw new Error(`Invalid notify_led: ${msg.notify_led}`);
                 writes.notifyLed = idx;
-                state.notify_led = LED_COLORS[idx];
+                state.notify_led = 'off';
             }
             if (msg.invert !== undefined) {
                 writes.invert = msg.invert ? 1 : 0;
@@ -391,9 +402,10 @@ function zbee213PanelExtend() {
         e.text('line2', ea.ALL).withDescription('Line 2'),
         e.text('line3', ea.ALL).withDescription('Line 3'),
         e.text('line4', ea.ALL).withDescription('Line 4 (or JSON array of chart values)'),
+        e.text('custom_image', ea.SET).withDescription('Base64 ZB/LZ4 payload or {data, compressed, format}'),
         e.enum('accent', ea.ALL, ACCENTS).withDescription('Accent color (native yellow on Polaris 230SQ-N BWRY; falls back to red on BWR)'),
         e.binary('invert', ea.ALL, true, false).withDescription('Dark theme'),
-        e.enum('notify_led', ea.ALL, LED_COLORS).withDescription('Blink RGB LED for 5 s'),
+        e.enum('notify_led', ea.SET, LED_COLORS).withDescription('Blink RGB LED for 5 s'),
         e.enum('panel_status', ea.STATE, PANEL_STATUSES).withDescription('Last EPD refresh status'),
         e.numeric('panel_temp', ea.STATE).withUnit('°C').withDescription('Panel controller temperature'),
         e.numeric('panel_temp_raw', ea.STATE).withDescription('Raw panel temperature register'),
