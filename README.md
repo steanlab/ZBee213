@@ -3,14 +3,14 @@
 [![GitHub release](https://img.shields.io/github/v/release/steanlab/ZBee213?style=flat-square)](https://github.com/steanlab/ZBee213/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Zigbee 3.0](https://img.shields.io/badge/Zigbee-3.0-red.svg?style=flat-square&logo=zigbee)](https://csa-iot.org/)
-[![Zigbee2MQTT](https://img.shields.io/badge/Zigbee2MQTT-supported-green.svg?style=flat-square)](z2m/zbee213.mjs)
+[![Zigbee2MQTT](https://img.shields.io/badge/Zigbee2MQTT-26.146.0%2B_built--in-brightgreen?style=flat-square)](https://github.com/Koenkk/zigbee-herdsman-converters/pull/14238)
 [![Home Assistant ZHA](https://img.shields.io/badge/Home%20Assistant-ZHA-41BDF5.svg?style=flat-square&logo=home-assistant)](zha/quirk_zbee213.py)
 [![Tag](https://img.shields.io/badge/Tag-Hanshow%202.13%22%20BWR%2FBW%20%26%202.30%22%20BWRY-orange.svg?style=flat-square)](#firmware-targets)
 [![SoC](https://img.shields.io/badge/SoC-Telink%20TLSR8359-purple.svg?style=flat-square)](docs/HARDWARE.md)
 
 Standalone Zigbee 3.0 custom firmware for surplus Hanshow Stellar 2.13" electronic shelf labels (Pro-213R-N-E4LW / Stellar-M3N@, 250x122 BWR, HS_EL5102_1M_62_04 PCB, and Stellar-MFN@-E31A, 212x104 B/W freezer, HS_EL5102_1FM_60_00 PCB) and Hanshow Polaris Pro 230SQ-N (250x122 4-color BWRY, HSEL3_02_30M_35 PCB, HS9118 SiP), based on the Telink TLSR8359 SoC.
 
-Project pages: [Hackaday.io](https://hackaday.io/project/207733-zbee213-zigbee-30-for-hanshow-stellar-213-esl) | [Hackster.io](https://www.hackster.io/steam/zbee213-custom-zigbee-3-0-firmware-for-hanshow-2-13-tags-4e5476) | [Releases & OTA](https://github.com/steanlab/ZBee213/releases)
+> **Project pages:** [Hackaday.io](https://hackaday.io/project/207733-zbee213-zigbee-30-for-hanshow-stellar-213-esl) | [Hackster.io](https://www.hackster.io/steam/zbee213-custom-zigbee-3-0-firmware-for-hanshow-2-13-tags-4e5476) | [HA Community](https://community.home-assistant.io/t/zbee-open-source-zigbee-3-0-firmware-for-15-hanshow-e-ink-price-tags-1-54-to-4-37-native-z2m-merged-zha-blueprints/1040825) | [Reddit](https://www.reddit.com/r/homeassistant/comments/1yqxkcw/a_comment_here_convinced_me_to_finish_the_42/) | [Releases & OTA](https://github.com/steanlab/ZBee213/releases)
 
 <img src="docs/images/zbee213.jpg" alt="Hanshow Stellar 2.13&quot; tag running ZBee213 Zigbee 3.0 firmware" width="100%">
 
@@ -24,10 +24,11 @@ As the reference project in the unified ZBee firmware family, it combines the TL
 
 | Repository | Size | Resolution & Colors | SoC | Supported Tag Models | Protocol Engine |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [ZBee154](https://github.com/steanlab/ZBee154) | 1.54" / 1.60" | 200x200 (BWRY / BWR) | TLSR8359 | Nebular 154Q-N / Plus / Pro, Nebular 154R-N, Stellar Pro-154R-N, Polaris 160SQ-NP | `0xFC00` v1 (5 layouts, 24 icons) |
-| [ZBee213](https://github.com/steanlab/ZBee213) | 2.13" / 2.30" | 250x122 BWR/BWRY, 212x104 B/W | TLSR8359 | Stellar Pro-213R-N, Stellar-M3N@, Stellar-MFN@, Polaris Pro 230SQ-N | `0xFC00` v2 (7 layouts, `dashboard`, LZ4, 32 icons) |
-| [ZBee420](https://github.com/steanlab/ZBee420) | 4.20" | 400x300 (BWR) | TLSR825x | Stellar-XL-3N@ E31PA (reed switch), Stellar Pro 420R-N D5LW | `0xFC00` v1 (5 layouts, 24 icons 48x48) |
-| [ZBee437](https://github.com/steanlab/ZBee437) | 4.37" | 516x368 (BWRY) | TLSR8258 | Nebular Pro 437Q-N | `0xFC00` v2 (7 layouts, `dashboard`, LZ4) |
+| **[ZBee154](https://github.com/steanlab/ZBee154)** | 1.54" / 1.60" | `200×200` (BWRY / BWR) | `TLSR8359` | Nebular 154Q-N / Plus / Pro, Nebular 154R-N, Stellar Pro-154R-N, Polaris 160SQ-NP | `0xFC00` v1 (5 layouts, 24 icons) |
+| **[ZBee213](https://github.com/steanlab/ZBee213)** *(this repo)* | 2.13" / 2.30" | `250×122` BWR/BWRY, `212×104` BW | `TLSR8359` | Stellar Pro-213R-N, Stellar-M3N@ (`JD79656`/`SSD1680`/`UC`), Stellar-MN@, Stellar-MFN@, Polaris Pro 230SQ-N | `0xFC00` v2 (7 layouts, `dashboard`, LZ4, 32 icons) |
+| **[ZBee350](https://github.com/steanlab/ZBee350)** | 3.50" | `480×232` (BWRY) | `TLSR8258` / `TLSR8359` | Polaris Pro 350EQ-HN (`HSEL40_03_50M_46`) | `0xFC00` v2 (7 layouts, `dashboard`, 20 KiB LZ4, 32 icons) |
+| **[ZBee420](https://github.com/steanlab/ZBee420)** | 4.20" | `400×300` (BWR) | `TLSR825x` / `TLSR8359` | Stellar-XL-3N@ E31PA *(reed switch)*, Stellar Pro 420R-N D5LW | `0xFC00` v2 (7 layouts, `dashboard`, 16 KiB LZ4, 32 icons) |
+| **[ZBee437](https://github.com/steanlab/ZBee437)** | 4.37" | `480×176` (BWRY) | `TLSR8258` | Nebular Pro 437Q-N (`HSEL4Q_04_37M_32`) | `0xFC00` v2 (7 layouts, `dashboard`, 12 KiB LZ4, 32 icons) |
 
 Flash memory layouts and SWire/UART unlock sequences differ between tag families, so always use the binary and flashing tool matching your exact hardware model.
 
@@ -51,8 +52,10 @@ Custom cluster `0xFC00` provides 7 built-in layouts (`classic`, `sensor`, `alert
 
 ### Zigbee2MQTT (Recommended)
 
-1. Skip steps 1-3 if your Zigbee2MQTT already includes built-in `ZBee213` support via `zigbee-herdsman-converters 26.145.0+` (otherwise copy [`z2m/zbee213.mjs`](z2m/zbee213.mjs) into your Zigbee2MQTT `external_converters/` directory).
-2. Enable external converters and the OTA index in `configuration.yaml`:
+> **Native support merged ([#14205](https://github.com/Koenkk/zigbee-herdsman-converters/pull/14205), [#14238](https://github.com/Koenkk/zigbee-herdsman-converters/pull/14238)):** `ZBee213` (including `Polaris Pro 230SQ-N`, `custom_image` UI expose, and `"ZB"`-framed payloads) is built into `zigbee-herdsman-converters >= 26.146.0` (live on Z2M `dev` and arriving in the next stable Z2M release). If your Z2M build already includes it, skip step 1 and `enable_external_js` below (keep `ota:` if you want OTA override).
+
+1. On older Zigbee2MQTT releases, copy [`z2m/zbee213.mjs`](z2m/zbee213.mjs) into your Zigbee2MQTT `external_converters/` directory.
+2. Enable external converters (for older Z2M builds) and the OTA index in `configuration.yaml`:
    ```yaml
    advanced:
      enable_external_js: true
@@ -76,7 +79,7 @@ Custom cluster `0xFC00` provides 7 built-in layouts (`classic`, `sensor`, `alert
 
 ### Home Assistant ZHA & Blueprints
 
-Copy [`zha/quirk_zbee213.py`](zha/quirk_zbee213.py) into your ZHA `custom_zha_quirks` directory and set `zha: custom_quirks_path` in `configuration.yaml`. ZHA supports all built-in text, sensor, QR, chart, and dashboard layouts and attributes, while compressed LZ4 `custom_image` streaming requires Zigbee2MQTT (`zbee213.mjs`). Ready-to-use automation blueprints for dashboards, sensors, binary alerts, and NFC-tap actions live in [`ha/`](ha/).
+Copy [`zha/quirk_zbee213.py`](zha/quirk_zbee213.py) into your ZHA `custom_zha_quirks` directory and set `zha: custom_quirks_path` in `configuration.yaml`. ZHA supports all built-in text, sensor, QR, chart, and dashboard layouts and attributes, while compressed LZ4 `custom_image` streaming requires Zigbee2MQTT (built-in on `26.146.0+`, or `zbee213.mjs` on older releases). Ready-to-use automation blueprints for dashboards, sensors, binary alerts, and NFC-tap actions live in [`ha/`](ha/).
 
 ## Documentation
 
@@ -88,7 +91,7 @@ Copy [`zha/quirk_zbee213.py`](zha/quirk_zbee213.py) into your ZHA `custom_zha_qu
 | [Cluster `0xFC00` Protocol](docs/PROTOCOL.md) | Attribute IDs, layout specifications, adaptive `dashboard` `[icon]` tags, LZ4 `custom_image` framing, `notify_led`, NFC tap |
 | [Recovery & Troubleshooting](docs/RECOVERY.md) | Bricked or silent tag recovery, `SWS` lock-out fixes, manual `RST -> GND` tap recovery, brownout troubleshooting |
 | [Pogo-Pin Flashing Jig](hardware/pogo-jig/README.md) | 3D-printable OpenSCAD / STL jig for solderless RP2040 flashing (Stellar 2.13" PCBs) |
-| [Z2M Converter](z2m/zbee213.mjs) | Zigbee2MQTT external converter with LZ4 compression and image dithering |
+| [Z2M Converter](z2m/zbee213.mjs) | Zigbee2MQTT external converter for older Z2M builds (`26.146.0+` includes native built-in support) |
 | [ZHA Quirk](zha/quirk_zbee213.py) | Home Assistant ZHA quirk |
 | [HA Blueprints](ha/) | Home Assistant automation blueprints |
 
