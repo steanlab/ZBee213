@@ -97,7 +97,7 @@ Copy [`zha/quirk_zbee213.py`](zha/quirk_zbee213.py) into your ZHA `custom_zha_qu
 
 ## Press & Media
 
-Read more about the ZBee project on [Hackster.io](https://www.hackster.io/steam/zbee213-custom-zigbee-3-0-firmware-for-hanshow-2-13-tags-4e5476), [Hackaday.io](https://hackaday.io/project/207733-zbee213-zigbee-30-for-hanshow-stellar-213-esl), [koennig.de (Alte Preisschilder als Zigbee-Anzeige - mit Grenzen)](https://koennig.de/zbee154-alte-preisschilder-als-zigbee-anzeige-mit-grenzen/) and [LockerGnome (ZBee213 Turns Surplus Hanshow Price Tags Into Home Assistant Zigbee Displays by Fixing the Pin That Plays Dead)](https://lockergnome.com/zbee213-hanshow-price-tags-home-assistant-zigbee-displays/)
+Read more about the ZBee project on [Hackster.io](https://www.hackster.io/steam/zbee213-custom-zigbee-3-0-firmware-for-hanshow-2-13-tags-4e5476), [Hackaday.io](https://hackaday.io/project/207733-zbee213-zigbee-30-for-hanshow-stellar-213-esl), [koennig.de](https://koennig.de/zbee154-alte-preisschilder-als-zigbee-anzeige-mit-grenzen/) and [LockerGnome](https://lockergnome.com/zbee213-hanshow-price-tags-home-assistant-zigbee-displays/)
 
 ## License & Credits
 
