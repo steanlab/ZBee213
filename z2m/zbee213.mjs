@@ -194,7 +194,7 @@ function prepareCustomImage(spec) {
 
     if (typeof spec === 'string') {
         rawData = Buffer.from(spec.trim(), 'base64');
-        if (rawData.length > 7 && rawData[0] === 0x5a && rawData[1] === 0x42) {
+        if (rawData.length > 7 && rawData[0] === 0x5a && rawData[1] === 0x42 && (rawData[2] === 1 || rawData[2] === 2)) {
             const hdrFmt = rawData[2];
             if (hdrFmt !== 1 && hdrFmt !== 2) throw new Error(`Unsupported custom_image format: ${hdrFmt}`);
             const expectedCrc = rawData.readUInt32LE(3);
