@@ -25,10 +25,10 @@ As the reference project in the unified ZBee firmware family, it combines the TL
 | Repository | Size | Resolution & Colors | SoC | Supported Tag Models | Protocol Engine |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[ZBee154](https://github.com/steanlab/ZBee154)** | 1.54" / 1.60" | `200×200` (BWRY / BWR) | `TLSR8359` | Nebular 154Q-N / Plus / Pro, Nebular 154R-N, Stellar Pro-154R-N, Polaris 160SQ-NP | `0xFC00` v1 (5 layouts, 24 icons) |
-| **[ZBee213](https://github.com/steanlab/ZBee213)** *(this repo)* | 2.13" / 2.30" | `250×122` BWR/BWRY, `212×104` BW | `TLSR8359` | Stellar Pro-213R-N, Stellar-M3N@ (`JD79656`/`SSD1680`/`UC`), Stellar-MN@, Stellar-MFN@, Polaris Pro 230SQ-N | `0xFC00` v2 (7 layouts, `dashboard`, LZ4, 32 icons) |
-| **[ZBee350](https://github.com/steanlab/ZBee350)** | 3.50" | `480×232` (BWRY) | `TLSR8258` / `TLSR8359` | Polaris Pro 350EQ-HN (`HSEL40_03_50M_46`) | `0xFC00` v2 (7 layouts, `dashboard`, 20 KiB LZ4, 32 icons) |
-| **[ZBee420](https://github.com/steanlab/ZBee420)** *(this repo)* | 4.20" | `400×300` (BWR / BWRY) | `TLSR825x` / `TLSR8359` | Stellar-XL-3N@ E31PA *(reed switch)*, Stellar Pro 420R-N D5LW, Polaris Pro 420 QN (`HSEL3_04_20M_32`) | `0xFC00` v2 (7 layouts, `dashboard`, 16 KiB LZ4, 32 icons) |
-| **[ZBee437](https://github.com/steanlab/ZBee437)** | 4.37" | `480×176` (BWRY) | `TLSR8258` | Nebular Pro 437Q-N (`HSEL4Q_04_37M_32`) | `0xFC00` v2 (7 layouts, `dashboard`, 12 KiB LZ4, 32 icons) |
+| **[ZBee213](https://github.com/steanlab/ZBee213)** *(this repo)* | 2.13" / 2.30" | `250×122` BWR/BWRY, `212×104` BW | `TLSR8359` | Stellar Pro-213R-N, Stellar-M3N@ (`JD79656`/`SSD1680`/`UC`), Stellar-MN@, Stellar-MFN@, Polaris Pro 230SQ-N | `0xFC00` v2 (7 layouts, `dashboard`, LZ4 + `ZBS1`, 32 icons) |
+| **[ZBee350](https://github.com/steanlab/ZBee350)** | 3.50" | `480×232` (BWRY) | `TLSR8258` / `TLSR8359` | Polaris Pro 350EQ-HN (`HSEL40_03_50M_46`) | `0xFC00` v2 (7 layouts, `dashboard`, 20 KiB LZ4 + `ZBS1`, 32 icons) |
+| **[ZBee420](https://github.com/steanlab/ZBee420)** | 4.20" | `400×300` (BWR / BWRY) | `TLSR825x` / `TLSR8359` | Stellar-XL-3N@ E31PA *(reed switch)*, Stellar Pro 420R-N D5LW, Polaris Pro 420 QN (`HSEL3_04_20M_32`) | `0xFC00` v2 (7 layouts, `dashboard`, 16 KiB LZ4 + `ZBS1`, 32 icons) |
+| **[ZBee437](https://github.com/steanlab/ZBee437)** | 4.37" | `480×176` (BWRY) | `TLSR8258` | Nebular Pro 437Q-N (`HSEL4Q_04_37M_32`) | `0xFC00` v2 (7 layouts, `dashboard`, 12 KiB LZ4 + `ZBS1`, 32 icons) |
 
 Flash memory layouts and SWire/UART unlock sequences differ between tag families, so always use the binary and flashing tool matching your exact hardware model.
 
@@ -46,7 +46,7 @@ Flash memory layouts and SWire/UART unlock sequences differ between tag families
 
 ZBee213 streams 250x122 BWR/BWRY (and 212x104 B/W on MFN) directly to panel SRAM with zero full-screen framebuffer RAM overhead. It ships with `tools/flash_zbee213.py` for dual-verified 512 KiB backup, 16-bit `SR1+SR2` unlock, automatic variant detection across all 5 targets, and a strict `< 0x78000` write guard that preserves factory calibration and ZBee213 NV/pairing state on upgrades. For Stellar 2.13" PCBs, a 3D-printable pogo-pin jig is included in [`hardware/pogo-jig/`](hardware/pogo-jig/README.md), while Polaris Pro 230SQ-N uses wired pads as documented in [`docs/FLASHING.md`](docs/FLASHING.md).
 
-Custom cluster `0xFC00` provides 7 built-in layouts (`classic`, `sensor`, `alert`, `qr`, `chart`, adaptive 1-4 tile `dashboard` with inline `[icon]` tags, and `custom` dual-slot LZ4/XOR bitmaps via `custom_image`), runtime orientation (0/90/180/270 deg), 32 sharp 32x32 icons, and packed UTF-8 fonts (Cyrillic, Latin Extended, Polish, Lithuanian, German, and French). Integrated NFC triggers Zigbee `Toggle` (`0x0006`) on phone tap, restarts pairing with a double yellow flash on factory-new tags, and performs a full 5-tap factory reset within 20 s, alongside a 2550 mV EPD brownout guard and standard Zigbee OTA updates.
+Custom cluster `0xFC00` provides 7 built-in layouts (`classic`, `sensor`, `alert`, `qr`, `chart`, adaptive 1-4 tile `dashboard` with inline `[icon]` tags, and `custom` dual-slot LZ4/XOR bitmaps or compact ~220–300 B `ZBS1` 1–4 sensor 24h sparkline scenes via `custom_image`), runtime orientation (0/90/180/270 deg), 32 sharp 32x32 icons, and packed UTF-8 fonts (Cyrillic, Latin Extended, Polish, Lithuanian, German, and French). Integrated NFC triggers Zigbee `Toggle` (`0x0006`) on phone tap, restarts pairing with a double yellow flash on factory-new tags, and performs a full 5-tap factory reset within 20 s, alongside a 2550 mV EPD brownout guard and standard Zigbee OTA updates.
 
 ## Home Assistant & Zigbee2MQTT Setup
 
@@ -79,7 +79,7 @@ Custom cluster `0xFC00` provides 7 built-in layouts (`classic`, `sensor`, `alert
 
 ### Home Assistant ZHA & Blueprints
 
-Copy [`zha/quirk_zbee213.py`](zha/quirk_zbee213.py) into your ZHA `custom_zha_quirks` directory and set `zha: custom_quirks_path` in `configuration.yaml`. ZHA supports all built-in text, sensor, QR, chart, and dashboard layouts and attributes, while compressed LZ4 `custom_image` streaming requires Zigbee2MQTT (built-in on `26.146.0+`, or `zbee213.mjs` on older releases). Ready-to-use automation blueprints for dashboards, sensors, binary alerts, and NFC-tap actions live in [`ha/`](ha/).
+Copy [`zha/quirk_zbee213.py`](zha/quirk_zbee213.py) into your ZHA `custom_zha_quirks` directory and set `zha: custom_quirks_path` in `configuration.yaml`. ZHA supports all built-in text, sensor, QR, chart, and dashboard layouts and attributes, while `custom_image` streaming (LZ4 bitmaps and `ZBS1` 24h sparkline scenes) requires Zigbee2MQTT (built-in on `26.146.0+` with PR `#14311` for unprefixed `ZBS1`, or `zbee213.mjs` / `\nZBS1,` compatibility). Ready-to-use automation blueprints for 24h sparklines (`ha/zbee213_sparklines.yaml`), dashboards, sensors, binary alerts, and NFC-tap actions live in [`ha/`](ha/), with a quick CLI generator in `tools/zbs1_test.py`.
 
 ## Documentation
 
@@ -88,7 +88,7 @@ Copy [`zha/quirk_zbee213.py`](zha/quirk_zbee213.py) into your ZHA `custom_zha_qu
 | [Quick Start Guide](docs/QUICK_START.md) | Pairing, everyday NFC wake and actions, 5-tap factory reset, hardware reboot, and battery care |
 | [Hardware & Pinouts](docs/HARDWARE.md) | TLSR8359 pinouts, HS_EL5102_1M_62_04 / 1FM_60_00 / HSEL3_02_30M_35 pad maps, panel driver differences, `PA7`/`SWS` coexistence, NFC, battery monitoring |
 | [Flashing & Backup](docs/FLASHING.md) | RP2040 bridge setup, backup verification, 16-bit flash unlock, `< 0x78000` safety map, manual `RST -> GND` fallback, flashing all 5 variants, OTA updates |
-| [Cluster `0xFC00` Protocol](docs/PROTOCOL.md) | Attribute IDs, layout specifications, adaptive `dashboard` `[icon]` tags, LZ4 `custom_image` framing, `notify_led`, NFC tap |
+| [Cluster `0xFC00` Protocol](docs/PROTOCOL.md) | Attribute IDs, layout specifications, adaptive `dashboard` `[icon]` tags, LZ4 & `ZBS1` `custom_image` framing, `notify_led`, NFC tap |
 | [Recovery & Troubleshooting](docs/RECOVERY.md) | Bricked or silent tag recovery, `SWS` lock-out fixes, manual `RST -> GND` tap recovery, brownout troubleshooting |
 | [Pogo-Pin Flashing Jig](hardware/pogo-jig/README.md) | 3D-printable OpenSCAD / STL jig for solderless RP2040 flashing (Stellar 2.13" PCBs) |
 | [Z2M Converter](z2m/zbee213.mjs) | Zigbee2MQTT external converter for older Z2M builds (`26.146.0+` includes native built-in support) |
