@@ -39,9 +39,21 @@ On a factory-new tag, a single NFC tap flashes the **yellow** LED twice and imme
 
 ## Custom Image Upload Commands (`0xFC00`, Flash Slot `0x2E000..0x33FFF` A/B)
 
-Upload uses four cluster commands: `0x10` (`CMD_IMG_BEGIN`: `[totalLen:u32 LE][crc32:u32 LE][format:u8]`, format `1` = LZ4 2048-B ring, format `2` = per-scanline XOR + LZ4, max 12,032 B), `0x11` (`CMD_IMG_DATA`: `[offset:u32 LE][bytes...]`, contiguous chunks <= 44 B that trigger a 15 s fast-poll window and block sleep up to 30 s), `0x12` (`CMD_IMG_END`: verifies CRC-32/ISO-HDLC and dry-runs `lz_check`, commits to the inactive A/B slot `0x2E000` or `0x31000`, and refreshes if `layout == 5`), and `0x13` (`CMD_IMG_ABORT`: cancels active upload).
+Upload uses four cluster commands: `0x10` (`CMD_IMG_BEGIN`: `[totalLen:u32 LE][crc32:u32 LE][format:u8]`, format `1` = LZ4 2048-B ring, format `2` = per-scanline XOR + LZ4, max 12,032 B; or UTF-8 `ZBS1` scene <= 512 B), `0x11` (`CMD_IMG_DATA`: `[offset:u32 LE][bytes...]`, contiguous chunks <= 44 B that trigger a 15 s fast-poll window and block sleep up to 30 s), `0x12` (`CMD_IMG_END`: verifies CRC-32/ISO-HDLC and runs `zbs1_validate` for `ZBS1` or `lz_check` for bitmaps, commits to the inactive A/B slot `0x2E000` or `0x31000`, and refreshes), and `0x13` (`CMD_IMG_ABORT`: cancels active upload).
 
-Uncompressed frame geometry is 250 physical scanlines x 32 bytes/scanline (8,000 bytes, active pixels `0..121` with 6 trailing pad bits) on 250x122 tags, or 212 physical scanlines x 26 bytes/scanline (5,512 bytes, 104 active pixels exact) on Stellar-MFN@ (`0x8216`, B/W where `2/3` maps to Black), both 2-bpp MSB-first (`0`=Black, `1`=White, `2`=Yellow on `0x8217` or Red on BWR, `3`=Red).
+Uncompressed bitmap geometry is 250 physical scanlines x 32 bytes/scanline (8,000 bytes, active pixels `0..121` with 6 trailing pad bits) on 250x122 tags, or 212 physical scanlines x 26 bytes/scanline (5,512 bytes, 104 active pixels exact) on Stellar-MFN@ (`0x8216`, B/W where `2/3` maps to Black), both 2-bpp MSB-first (`0`=Black, `1`=White, `2`=Yellow on `0x8217` or Red on BWR, `3`=Red).
+
+## Compact Scene Format: `ZBS1` (Multi-Sensor 24h Sparklines)
+
+`ZBS1` delivers 1 to 4 sensor cards (icons, titles, current/min/max values, and up to 48-hour sparklines) as a compact ~220–300 B UTF-8 payload (`8..512` B max) through `custom_image` (`format = 2`) instead of a full bitmap:
+
+    ZBS1,<count>,<hours>
+    <icon_id>|<title>|<cur>|<min>|<max>|<spark>
+    ...
+
+- **Header:** `count` (`1..4`), `hours` (`1..48`), `\n` or `\r\n` line endings. Firmware also accepts one optional leading `\n`/`\r` before `ZBS1,` so unmodified Z2M `26.146`/`26.147` does not misinterpret `"ZB"` (`0x5A 0x42`) as a binary 7-byte header (upstream fix merged in `zigbee-herdsman-converters` #14311).
+- **Sensor lines:** `icon_id` (`0..32` matching built-in `panel_icons.h`), `cur` including unit (e.g. `22.8°C`), and `spark` (`1..48` points: `0..9` = levels `0..9`, `A..V` / `a..v` = levels `10..31`, `.` = missing hour).
+- **On-tag behavior:** `CMD_IMG_END` validates the payload, switches `layout` to `5` (`custom`) automatically, and skips physical e-paper refreshes when the scene CRC + `rotation` + `invert` + `accent` match `last_rendered_hash`. Unlike pre-rotated LZ4 bitmaps, `ZBS1` renders procedurally and honors all 4 rotations, `invert`, and display-appropriate `accent` (yellow bars + dark contour on `0x8217`, red peak/latest bars on BWR/Polaris red, monochrome on `0x8216`). Built-in `32x32` icons draw only when tile `tw >= 170 && th >= 104`, and `min`/`max` labels appear left of the sparkline only when `gw >= 2 * spark_len` and `gh >= 2 * sm_h + 2`.
 
 ## Built-in Icons (`0x0009` and Inline `[icon]` Prefix)
 
