@@ -37,7 +37,7 @@ Copy `zha/quirk_zbee213.py` into your `custom_zha_quirks` directory, point `zha:
 
 **Instant LED Alerts:** Use `notify_led` (`red`, `green`, `blue`, `yellow`) for a 5-second blink without spending energy on a screen refresh.
 
-**Layouts and Accents:** `layout` supports `classic`, `sensor`, `alert`, `qr`, `chart`, `dashboard` (up to 4 `Label|Value` tiles), and `custom` (`250x122` BWR/BWRY or `212x104` B/W via `custom_image`). It also supports 32 inline icons such as `[thermometer] 23.5°C`, native yellow accent on `Polaris230-BWRY` (`0x8217`), and `0 / 90 / 180 / 270` degree rotation.
+**Layouts and Accents:** `layout` supports `classic`, `sensor`, `alert`, `qr`, `chart`, `dashboard` (up to 4 `Label|Value` tiles), and `custom` (both full-screen LZ4 bitmaps and compact `ZBS1` 1–4 sensor 24h sparkline scenes via `custom_image`, e.g. `ha/zbee213_sparklines.yaml`). It also supports 32 inline icons such as `[thermometer] 23.5°C`, native yellow accent on `Polaris230-BWRY` (`0x8217`), and `0 / 90 / 180 / 270` degree rotation.
 
 **OTA Updates:** Wireless firmware updates matching your `IMAGE_TYPE` are available directly through Zigbee2MQTT OTA.
 
