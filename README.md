@@ -1,5 +1,7 @@
 # ZBee213: Zigbee 3.0 Firmware for 2.13" Hanshow Stellar & Polaris 230SQ-N E-Ink Price Tags
 
+> **Project home:** [zbee.ink](https://zbee.ink) · **Organization:** [github.com/zbee-ink](https://github.com/zbee-ink) *(unified monorepo coming soon — this repo remains active until migration completes).*
+
 [![GitHub release](https://img.shields.io/github/v/release/steanlab/ZBee213?style=flat-square)](https://github.com/steanlab/ZBee213/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Zigbee 3.0](https://img.shields.io/badge/Zigbee-3.0-red.svg?style=flat-square&logo=zigbee)](https://csa-iot.org/)
